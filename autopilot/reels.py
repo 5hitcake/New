@@ -75,6 +75,34 @@ def _bildquelle(wahl, zufall=random):
     return quelle
 
 
+def _sprechen(teile, sprecher, arbeit):
+    stimmen, dauern = [], []
+    for i, teil in enumerate(teile):
+        if sprecher:
+            wav = os.path.join(arbeit, f"stimme_{i}.wav")
+            d = sprecher.sprechen(teil.get("sprechen", teil["text"]), wav) + PAUSE
+            stimmen.append(wav)
+        else:
+            d = lesezeit(teil["text"])
+            stimmen.append(None)
+        dauern.append(round(max(2.0, d), 2))
+    return stimmen, dauern
+
+
+def sprechen_mit_ersatz(teile, sprecher, arbeit):
+    """Fällt die Online-Stimme mitten im Reel aus, spricht die Offline-Stimme das ganze Reel."""
+    try:
+        return _sprechen(teile, sprecher, arbeit)
+    except Exception as exc:
+        from . import sprecher as sprecher_modul
+
+        if not isinstance(sprecher, sprecher_modul.EdgeSprecher):
+            raise
+        print(t(f"Online-Stimme ausgefallen ({type(exc).__name__}), nehme die Offline-Stimme.",
+                f"Online voice failed ({type(exc).__name__}), using the offline voice."))
+        return _sprechen(teile, sprecher_modul.ersatz(sprecher.tempo, sprecher.stimmung), arbeit)
+
+
 def geschichten_reel(cfg, skript, ziel, musik=None, sprecher=None, bild_quelle=None, zufall=random):
     """Baut das Reel. Gibt (dauer, titelbild_jpg, bildquellen) zurück."""
     g = cfg["geschichten"]
@@ -94,16 +122,7 @@ def geschichten_reel(cfg, skript, ziel, musik=None, sprecher=None, bild_quelle=N
             bilder.append(design.ki_bild_vorbereiten(bild, os.path.join(arbeit, f"bild_{i}.png")))
 
         teile = segmente(cfg, skript)
-        stimmen, dauern = [], []
-        for i, teil in enumerate(teile):
-            if sprecher:
-                wav = os.path.join(arbeit, f"stimme_{i}.wav")
-                d = sprecher.sprechen(teil.get("sprechen", teil["text"]), wav) + PAUSE
-                stimmen.append(wav)
-            else:
-                d = lesezeit(teil["text"])
-                stimmen.append(None)
-            dauern.append(round(max(2.0, d), 2))
+        stimmen, dauern = sprechen_mit_ersatz(teile, sprecher, arbeit)
 
         clips, titelbild = [], None
         for i, teil in enumerate(teile):

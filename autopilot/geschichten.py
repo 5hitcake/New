@@ -592,7 +592,7 @@ def faktencheck(skript, quelltext, chat, modell):
         raise
     except Exception:  # noqa: BLE001 - Prüfung nicht möglich, dann gilt das Skript
         return []
-    falsch = [n for n in daten.get("falsch") or [] if isinstance(n, int)]
+    falsch = [n for n in daten.get("falsch") or [] if isinstance(n, int) and 0 <= n <= len(skript["szenen"])]
     gruende = [str(x) for x in daten.get("gruende") or []]
     # "Szene N:" bleibt in beiden Sprachen gleich, weil skript_schreiben die Nummern daraus liest
     return [f"Szene {n}: {gruende[i] if i < len(gruende) else t('nicht durch die Quelle gedeckt', 'not covered by the source')}"
@@ -731,7 +731,11 @@ def ideen(g, art, bisher, chat=None, n=8, zufall=random):
                "You help plan an English-language Instagram account.\n"
                f"Account description: {g.get('beschreibung') or g.get('thema')}\n"
                f"Topic: {g.get('thema', '')}\nAnswer ONLY with JSON. Keep the JSON keys exactly as requested.")
-    auftrag = (IDEEN_EN if EN else IDEEN)[art].format(n=n)
+    auftrag = (IDEEN_EN if EN else IDEEN)[art].format(n=n) + t(
+        " Die Beispiele zeigen nur die Form, nicht das Thema. JEDE Idee muss eindeutig zum Thema und zur "
+        f"Beschreibung des Accounts passen: {g.get('beschreibung') or g.get('thema')}",
+        " The examples only show the format, not the topic. EVERY idea must clearly fit the topic and description "
+        f"of the account: {g.get('beschreibung') or g.get('thema')}")
     if bisher:
         auftrag += t(" Diese gab es schon, schlage andere vor: ", " These were already used, suggest others: ") \
             + "; ".join(list(bisher)[-60:])
