@@ -238,5 +238,5 @@ def test_englische_stimmen():
     assert sprecher.sprecher_waehlen("auto", "duester") == "christopher"
     assert sprecher.sprecher_waehlen("auto", "neutral") == "andrew"
     assert sprecher.stimmung_waehlen("auto", "creepy true horror stories") == "duester"
-    assert sprecher.EDGE_STIMMEN["ryan"] == "en-GB-RyanNeural" and sprecher.RUECKFALL == "libritts"
+    assert sprecher.EDGE_STIMMEN["thomas"] == "en-GB-ThomasNeural" and sprecher.RUECKFALL == "libritts"
     assert sprecher.PROBE_TEXT.startswith("At midnight")

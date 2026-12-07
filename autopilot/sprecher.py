@@ -4,7 +4,7 @@ Deutsch: "killian" (Standard) ist eine Microsoft-Neural-Stimme über edge-tts: k
 Internet. Fällt sie aus, spricht automatisch Thorsten (Piper, offline). Stimmen von Thorsten Müller
 (Thorsten-Voice, CC0: frei, auch kommerziell). "karlsson" stammt aus dem M-AILABS-Datensatz (Lizenz vor
 kommerzieller Nutzung selbst prüfen).
-Englisch: "andrew", "christopher", "guy", "brian" (US), "ryan", "thomas" (GB), "emma", "ava" (US, weiblich),
+Englisch: "andrew", "christopher", "guy", "brian" (US), "thomas" (GB), "emma", "ava" (US, weiblich),
 "sonia" (GB, weiblich) über edge-tts. Rückfall offline: Piper-Stimme "libritts" (LibriTTS-R, CC BY 4.0).
 Piper und die Stimme werden erst geladen, wenn sie gebraucht werden.
 """
@@ -115,7 +115,7 @@ def klang_anwenden(pfad, stimmung):
 EDGE_STIMMEN_DE = {"killian": "de-DE-KillianNeural", "conrad": "de-DE-ConradNeural"}
 EDGE_STIMMEN_EN = {
     "andrew": "en-US-AndrewNeural", "christopher": "en-US-ChristopherNeural", "guy": "en-US-GuyNeural",
-    "brian": "en-US-BrianNeural", "ryan": "en-GB-RyanNeural", "thomas": "en-GB-ThomasNeural",
+    "brian": "en-US-BrianNeural", "thomas": "en-GB-ThomasNeural",
     "emma": "en-US-EmmaNeural", "ava": "en-US-AvaNeural", "sonia": "en-GB-SoniaNeural",
 }
 EDGE_STIMMEN = EDGE_STIMMEN_EN if EN else EDGE_STIMMEN_DE
@@ -241,7 +241,7 @@ if EN:
         ("2_andrew_calm", "andrew", "ruhig"),
         ("3_andrew_normal", "andrew", "neutral"),
         ("4_guy_dark", "guy", "duester"),
-        ("5_ryan_normal", "ryan", "neutral"),
+        ("5_thomas_normal", "thomas", "neutral"),
         ("6_brian_normal", "brian", "neutral"),
         ("7_emma_calm", "emma", "ruhig"),
         ("8_sonia_normal", "sonia", "neutral"),

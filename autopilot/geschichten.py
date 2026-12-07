@@ -205,6 +205,9 @@ REGELN = """Regeln:
   Figur). Am besten ein Detail aus der Wendung, das neugierig macht, ohne sie zu verraten.
 - {szenen} Szenen mit je 12 bis 18 Wörtern, jede Szene ein ganzer, bildhafter Satz. {bogen}
   Kein Fülltext. Nur einfache, natürliche deutsche Wörter, die man so auch sagen würde.
+  Schreib so, dass es ein 12-Jähriger versteht: Fachbegriffe (z.B. Namen von Hormonen, Hirnregionen,
+  Erdzeitaltern) höchstens einer pro Szene und nur, wenn er im selben Satz einfach erklärt wird.
+  Der Hook ist ein Staun- oder Neugier-Satz für alle, kein Fachsatz.
 - "frage": kurze Frage an die Zuschauer, höchstens 8 Wörter, endet mit "?". Sie bezieht sich auf etwas,
   das in den Szenen wirklich vorkommt. Alles, was Hook und Frage ankündigen (z.B. ein Schrei, ein Fluch),
   muss in der Geschichte auch auftauchen.
@@ -303,6 +306,9 @@ REGELN_EN = """Rules:
   character). Ideally a detail from the twist that makes people curious without giving it away.
 - {szenen} scenes with 12 to 18 words each, every scene one complete, vivid sentence. {bogen}
   No filler. Only simple, natural English words that people would actually say.
+  Write so a 12-year-old understands it: technical terms (e.g. names of hormones, brain regions, geological
+  periods) at most one per scene, and only if it is explained simply in the same sentence.
+  The hook is a sentence of wonder or curiosity for everyone, not a technical statement.
 - "frage": a short question to the viewers, at most 8 words, ending with "?". It refers to something that
   really happens in the scenes. Everything the hook and the question promise (e.g. a scream, a curse) must
   actually appear in the story.

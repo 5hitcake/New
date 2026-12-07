@@ -542,7 +542,7 @@ def medien_bereitstellen():
                           "GITHUB_REPOSITORY/GITHUB_TOKEN are missing (is this running outside GitHub?)."))
     ordner = tempfile.mkdtemp(prefix="media_")
     for datei in os.listdir(AUSGABE):
-        if datei.lower().endswith((".jpg", ".mp4")):
+        if datei.lower().endswith((".jpg", ".mp4", ".m4a")):
             shutil.copy(os.path.join(AUSGABE, datei), ordner)
     wer = ["-c", "user.name=autopilot", "-c", "user.email=autopilot@users.noreply.github.com"]
     _git("init", "-q", "-b", "media", cwd=ordner)
@@ -636,6 +636,11 @@ def lauf(aktion, bereitstellen=None):
         ok = sprecher.stimmproben(AUSGABE)
         print(t(f"{len(ok)} Stimmproben fertig: unten bei Artifacts → vorschau herunterladen.",
                 f"{len(ok)} voice samples ready: download them below under Artifacts → preview."))
+        if ok and os.environ.get("GITHUB_ACTIONS"):
+            (bereitstellen or medien_bereitstellen)()
+            repo = os.environ.get("GITHUB_REPOSITORY", "")
+            print(t(f"Anhören: https://github.com/{repo}/tree/media (Datei antippen, dann „View raw“).",
+                    f"Listen: https://github.com/{repo}/tree/media (tap a file, then \"View raw\")."))
         return 0 if ok else 1
 
     bereitstellen = bereitstellen or medien_bereitstellen
