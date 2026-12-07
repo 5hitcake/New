@@ -1,8 +1,11 @@
-"""Sprecher-Stimme mit Piper (läuft offline auf GitHub, kostenlos).
+"""Sprecher-Stimme.
 
-"killian" (Standard) ist eine Microsoft-Neural-Stimme über edge-tts: kostenlos, ohne Konto, braucht Internet.
-Fällt sie aus, spricht automatisch Thorsten. Stimmen von Thorsten Müller (Thorsten-Voice, CC0: frei, auch kommerziell). "karlsson" stammt aus dem
-M-AILABS-Datensatz (Lizenz vor kommerzieller Nutzung selbst prüfen).
+Deutsch: "killian" (Standard) ist eine Microsoft-Neural-Stimme über edge-tts: kostenlos, ohne Konto, braucht
+Internet. Fällt sie aus, spricht automatisch Thorsten (Piper, offline). Stimmen von Thorsten Müller
+(Thorsten-Voice, CC0: frei, auch kommerziell). "karlsson" stammt aus dem M-AILABS-Datensatz (Lizenz vor
+kommerzieller Nutzung selbst prüfen).
+Englisch: "andrew", "christopher", "guy", "brian" (US), "ryan", "thomas" (GB), "emma", "ava" (US, weiblich),
+"sonia" (GB, weiblich) über edge-tts. Rückfall offline: Piper-Stimme "libritts" (LibriTTS-R, CC BY 4.0).
 Piper und die Stimme werden erst geladen, wenn sie gebraucht werden.
 """
 import os
@@ -11,6 +14,7 @@ import sys
 import wave
 
 from .einstellungen import STIMMEN, KitFehler
+from .sprache import EN, t
 
 # Name in einstellungen.yml → (Piper-Modell, Sprechstil im Modell)
 SPRECHER = {
@@ -19,25 +23,29 @@ SPRECHER = {
     "thorsten_fluestern": ("de_DE-thorsten_emotional-medium", "whisper"),
     "thorsten_muede": ("de_DE-thorsten_emotional-medium", "sleepy"),
     "karlsson": ("de_DE-karlsson-low", None),
+    "libritts": ("en_US-libritts_r-medium", None),
 }
-STIMME = SPRECHER["thorsten"][0]
+RUECKFALL = "libritts" if EN else "thorsten"
+STIMME = SPRECHER[RUECKFALL][0]
 
 
 def _piper_bereit(stimme=STIMME):
     try:
         import piper  # noqa: F401
     except ImportError:
-        print("Installiere Piper (Sprecher) …")
+        print(t("Installiere Piper (Sprecher) …", "Installing Piper (voice) …"))
         subprocess.run([sys.executable, "-m", "pip", "install", "-q", "piper-tts==1.8.0"], check=True)
     modell = os.path.join(STIMMEN, stimme + ".onnx")
     if not os.path.exists(modell):
         os.makedirs(STIMMEN, exist_ok=True)
-        print(f"Lade die Stimme {stimme} …")
+        print(t(f"Lade die Stimme {stimme} …", f"Downloading the voice {stimme} …"))
         ergebnis = subprocess.run([sys.executable, "-m", "piper.download_voices", stimme, "--download-dir", STIMMEN],
                                   capture_output=True, text=True, check=False)
         if ergebnis.returncode != 0 or not os.path.exists(modell):
-            raise KitFehler("Die Sprecher-Stimme konnte nicht geladen werden. Beim nächsten Lauf wird es "
-                            "erneut versucht (oder in einstellungen.yml sprecher: \"aus\").")
+            raise KitFehler(t("Die Sprecher-Stimme konnte nicht geladen werden. Beim nächsten Lauf wird es "
+                              "erneut versucht (oder in einstellungen.yml sprecher: \"aus\").",
+                              "The voice could not be downloaded. The next run tries again "
+                              "(or set voice: \"off\" in einstellungen.yml)."))
     return modell
 
 
@@ -53,14 +61,26 @@ STIMMUNGEN = {
 }
 # Langsameres Sprechen je Klang (Piper "length_scale": größer = langsamer, klingt natürlich)
 TEMPO = {"neutral": 1.0, "duester": 1.25, "hall": 1.15, "ruhig": 1.12}
-DUESTER_WOERTER = ("düster", "duester", "grusel", "horror", "spannend", "unheimlich", "mystery", "dunkel", "schaurig")
+DUESTER_WOERTER = ("düster", "duester", "grusel", "horror", "spannend", "unheimlich", "mystery", "dunkel", "schaurig",
+                   "dark", "creepy", "scary", "spooky", "eerie", "haunted", "sinister", "thriller", "true crime")
+RUHIG_WOERTER = ("ruhig", "nachdenklich", "poetisch", "calm", "reflective", "poetic", "peaceful", "gentle",
+                 "mindful", "soothing")
 
 
 def sprecher_waehlen(wert, klang):
-    """'auto' = Killian (natürliche Microsoft-Stimme, bei Grusel tief mit Hall)."""
+    """'auto' = natürliche Microsoft-Stimme: Killian (Deutsch), Christopher bei düster bzw. Andrew (Englisch)."""
     if wert != "auto":
         return wert
+    if EN:
+        return "christopher" if klang == "duester" else "andrew"
     return "killian"
+
+
+def erlaubte_sprecher():
+    if EN:
+        return ("auto", *EDGE_STIMMEN_EN, "libritts", "aus")
+    return ("auto", "killian", "conrad", "thorsten", "thorsten_ruhig", "thorsten_fluestern", "thorsten_muede",
+            "karlsson", "aus")
 
 
 def stimmung_waehlen(wert, stil=""):
@@ -70,7 +90,7 @@ def stimmung_waehlen(wert, stil=""):
     stil = (stil or "").lower()
     if any(w in stil for w in DUESTER_WOERTER):
         return "duester"
-    if any(w in stil for w in ("ruhig", "nachdenklich", "poetisch")):
+    if any(w in stil for w in RUHIG_WOERTER):
         return "ruhig"
     return "neutral"
 
@@ -92,7 +112,14 @@ def klang_anwenden(pfad, stimmung):
 
 
 # ---- Killian: Microsoft-Neural-Stimme über edge-tts (kostenlos, kein Konto, braucht Internet)
-EDGE_STIMMEN = {"killian": "de-DE-KillianNeural", "conrad": "de-DE-ConradNeural"}
+EDGE_STIMMEN_DE = {"killian": "de-DE-KillianNeural", "conrad": "de-DE-ConradNeural"}
+EDGE_STIMMEN_EN = {
+    "andrew": "en-US-AndrewNeural", "christopher": "en-US-ChristopherNeural", "guy": "en-US-GuyNeural",
+    "brian": "en-US-BrianNeural", "ryan": "en-GB-RyanNeural", "thomas": "en-GB-ThomasNeural",
+    "emma": "en-US-EmmaNeural", "ava": "en-US-AvaNeural", "sonia": "en-GB-SoniaNeural",
+}
+EDGE_STIMMEN = EDGE_STIMMEN_EN if EN else EDGE_STIMMEN_DE
+STANDARD_EDGE = "andrew" if EN else "killian"
 # Klang je Stimmung: Tempo und Tonhöhe direkt bei der Stimme, danach Feinschliff mit ffmpeg.
 #   duester: tiefe Erzählerstimme. Tonhöhe ca. 13 % tiefer bei gleichem Tempo, Bass, Hall.
 EDGE_KLANG = {
@@ -123,16 +150,16 @@ def _rate(basis, tempo):
 
 
 class EdgeSprecher:
-    def __init__(self, tempo=1.0, stimmung="neutral", name="killian"):
+    def __init__(self, tempo=1.0, stimmung="neutral", name=STANDARD_EDGE):
         try:
             import edge_tts  # noqa: F401
         except ImportError:
-            print("Installiere edge-tts (Sprecher) …")
+            print(t("Installiere edge-tts (Sprecher) …", "Installing edge-tts (voice) …"))
             subprocess.run([sys.executable, "-m", "pip", "install", "-q", "edge-tts==7.3.1"], check=True)
         from .video import ffmpeg_bereit
 
         ffmpeg_bereit()
-        self.stimme = EDGE_STIMMEN.get(name, EDGE_STIMMEN["killian"])
+        self.stimme = EDGE_STIMMEN.get(name, EDGE_STIMMEN[STANDARD_EDGE])
         self.klang = EDGE_KLANG.get(stimmung, EDGE_KLANG["neutral"])
         self.rate = _rate(self.klang["rate"], tempo)
 
@@ -151,8 +178,8 @@ class EdgeSprecher:
         return wav_laenge(ziel)
 
 
-def erstellen(tempo=1.0, stimmung="neutral", name="killian"):
-    """Baut den passenden Sprecher. Klappt Killian nicht (kein Internet o.ä.), übernimmt Thorsten."""
+def erstellen(tempo=1.0, stimmung="neutral", name=STANDARD_EDGE):
+    """Baut den passenden Sprecher. Klappt die Online-Stimme nicht (kein Internet o.ä.), übernimmt Piper."""
     if name in EDGE_STIMMEN:
         try:
             s = EdgeSprecher(tempo, stimmung, name)
@@ -160,17 +187,18 @@ def erstellen(tempo=1.0, stimmung="neutral", name="killian"):
             s.sprechen("Test.", os.path.join(STIMMEN, "_test.wav"))
             return s
         except Exception as e:  # noqa: BLE001  Rückfall statt Abbruch
-            print(f"Sprecher {name} nicht erreichbar ({e}), nehme Thorsten.")
-            name = "thorsten"
+            print(t(f"Sprecher {name} nicht erreichbar ({e}), nehme Thorsten.",
+                    f"Voice {name} not reachable ({e}), using the offline voice instead."))
+            name = RUECKFALL
     return Sprecher(tempo, stimmung, name)
 
 
 class Sprecher:
-    def __init__(self, tempo=1.0, stimmung="neutral", name="thorsten"):
+    def __init__(self, tempo=1.0, stimmung="neutral", name=RUECKFALL):
         if name == "thorsten_fluestern" and stimmung == "duester":
             stimmung = "hall"  # Flüstern nicht tiefer stellen, das klingt sonst verzerrt
         self.stimmung = stimmung
-        datei, stil = SPRECHER.get(name, SPRECHER["thorsten"])
+        datei, stil = SPRECHER.get(name, SPRECHER[RUECKFALL])
         modell = _piper_bereit(datei)  # installiert Piper bei Bedarf, darum erst danach importieren
         import importlib
 
@@ -197,14 +225,27 @@ def wav_laenge(pfad):
         return w.getnframes() / float(w.getframerate())
 
 
-PROBE_TEXT = ("Um Mitternacht hörst du Schritte im leeren Sanatorium. "
-              "Doch als du die Tür öffnest, ist der Flur voller Staub, ohne eine einzige Spur.")
+PROBE_TEXT = t("Um Mitternacht hörst du Schritte im leeren Sanatorium. "
+               "Doch als du die Tür öffnest, ist der Flur voller Staub, ohne eine einzige Spur.",
+               "At midnight you hear footsteps in the empty sanatorium. "
+               "But when you open the door, the hallway is covered in dust, without a single footprint.")
 PROBEN = [  # (Dateiname, Sprecher, Klang)
     ("1_killian_duester", "killian", "duester"),
     ("2_killian_ruhig", "killian", "ruhig"),
     ("3_killian_normal", "killian", "neutral"),
     ("4_thorsten_fluestern", "thorsten_fluestern", "duester"),
 ]
+if EN:
+    PROBEN = [
+        ("1_christopher_dark", "christopher", "duester"),
+        ("2_andrew_calm", "andrew", "ruhig"),
+        ("3_andrew_normal", "andrew", "neutral"),
+        ("4_guy_dark", "guy", "duester"),
+        ("5_ryan_normal", "ryan", "neutral"),
+        ("6_brian_normal", "brian", "neutral"),
+        ("7_emma_calm", "emma", "ruhig"),
+        ("8_sonia_normal", "sonia", "neutral"),
+    ]
 
 
 def stimmproben(ordner):
@@ -216,13 +257,13 @@ def stimmproben(ordner):
     fertig = []
     for name, sprecher, klang in PROBEN:
         try:
-            wav = os.path.join(ordner, f"stimme_{name}.wav")
+            wav = os.path.join(ordner, t(f"stimme_{name}.wav", f"voice_{name}.wav"))
             erstellen(1.0, klang, sprecher).sprechen(PROBE_TEXT, wav)
             m4a = wav[:-4] + ".m4a"
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav, "-c:a", "aac", "-b:a", "128k", m4a], check=True)
             os.remove(wav)
             fertig.append(m4a)
-            print(f"Stimmprobe erstellt: {os.path.basename(m4a)}")
+            print(t(f"Stimmprobe erstellt: {os.path.basename(m4a)}", f"Voice sample created: {os.path.basename(m4a)}"))
         except Exception as e:  # noqa: BLE001  eine fehlende Stimme soll die anderen nicht aufhalten
-            print(f"Stimmprobe {name} fehlgeschlagen: {e}")
+            print(t(f"Stimmprobe {name} fehlgeschlagen: {e}", f"Voice sample {name} failed: {e}"))
     return fertig

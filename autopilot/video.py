@@ -5,6 +5,7 @@ import shutil
 import subprocess
 
 from .einstellungen import KitFehler
+from .sprache import t
 
 B, H = 1080, 1920
 FPS = 30
@@ -16,10 +17,11 @@ def ffmpeg_bereit():
     if shutil.which("ffmpeg"):
         return
     if shutil.which("apt-get") and os.environ.get("GITHUB_ACTIONS"):
-        print("Installiere ffmpeg …")
+        print(t("Installiere ffmpeg …", "Installing ffmpeg …"))
         subprocess.run("sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg", shell=True, check=True)
         return
-    raise KitFehler("ffmpeg fehlt. Auf GitHub wird es automatisch installiert; lokal bitte ffmpeg installieren.")
+    raise KitFehler(t("ffmpeg fehlt. Auf GitHub wird es automatisch installiert; lokal bitte ffmpeg installieren.",
+                      "ffmpeg is missing. On GitHub it is installed automatically; locally please install ffmpeg."))
 
 
 def _ff(args):

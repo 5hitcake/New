@@ -27,7 +27,12 @@ def _titel_in(ordner):
 def musik_waehlen(zufall=random, stimmung=None):
     """Nimmt bevorzugt Musik aus dem Unterordner zur Stimmung (z.B. musik/duester),
     sonst aus dem Ordner musik selbst."""
-    titel = (_titel_in(os.path.join(MUSIK, stimmung)) if stimmung else []) or _titel_in(MUSIK)
+    ordner = {"duester": ("duester", "dark"), "ruhig": ("ruhig", "calm"), "neutral": ("neutral",)}.get(
+        stimmung, (stimmung,) if stimmung else ())
+    titel = []
+    for name in ordner:
+        titel = titel or _titel_in(os.path.join(MUSIK, name))
+    titel = titel or _titel_in(MUSIK)
     return zufall.choice(titel) if titel else None
 
 

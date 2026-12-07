@@ -15,8 +15,9 @@ from html.parser import HTMLParser
 import requests
 
 from .einstellungen import ROOT, KitFehler
+from .sprache import ordner, t
 
-ORDNER = os.path.join(ROOT, "quellen")
+ORDNER = os.path.join(ROOT, ordner("quellen", "sources"))
 LINKS = os.path.join(ORDNER, "links.txt")
 ABSCHNITT = 6000  # Zeichen pro Abschnitt, passt gut in eine KI-Anfrage
 ENDUNGEN = (".pdf", ".txt", ".md")
@@ -56,7 +57,8 @@ def _pdf_text(pfad):
     try:
         from pypdf import PdfReader
     except ImportError as exc:
-        raise KitFehler("Zum Lesen von PDFs fehlt das Paket pypdf (requirements.txt).") from exc
+        raise KitFehler(t("Zum Lesen von PDFs fehlt das Paket pypdf (requirements.txt).",
+                          "The package pypdf is missing for reading PDFs (requirements.txt).")) from exc
     seiten = PdfReader(pfad).pages
     return "\n\n".join((s.extract_text() or "") for s in seiten)
 
@@ -80,7 +82,7 @@ def dateien():
     if not os.path.isdir(ORDNER):
         return []
     return sorted(f for f in os.listdir(ORDNER) if f.lower().endswith(ENDUNGEN)
-                  and f.lower() not in ("liesmich.txt", "links.txt"))
+                  and f.lower() not in ("liesmich.txt", "readme.txt", "links.txt"))
 
 
 def vorhanden():
@@ -101,18 +103,21 @@ def _quellen_laden(http=requests):
         except KitFehler:
             raise
         except Exception as exc:  # noqa: BLE001
-            print(f"  Quelle {name} nicht lesbar ({type(exc).__name__}), übersprungen")
+            print(t(f"  Quelle {name} nicht lesbar ({type(exc).__name__}), übersprungen",
+                    f"  Source {name} not readable ({type(exc).__name__}), skipped"))
             continue
         text = _sauber(text)
         if len(text) >= 300:
             ergebnis.append((name, text))
         else:
-            print(f"  Quelle {name}: kaum Text gefunden (bei gescannten PDFs fehlt der Text), übersprungen")
+            print(t(f"  Quelle {name}: kaum Text gefunden (bei gescannten PDFs fehlt der Text), übersprungen",
+                    f"  Source {name}: hardly any text found (scanned PDFs have no text), skipped"))
     for url in links():
         try:
             text = _sauber(_webseite(url, http))
         except Exception as exc:  # noqa: BLE001
-            print(f"  Webseite {url} nicht erreichbar ({type(exc).__name__}), übersprungen")
+            print(t(f"  Webseite {url} nicht erreichbar ({type(exc).__name__}), übersprungen",
+                    f"  Website {url} not reachable ({type(exc).__name__}), skipped"))
             continue
         if len(text) >= 300:
             ergebnis.append((url, text))
@@ -137,8 +142,10 @@ def naechster_abschnitt(benutzt, http=requests):
     benutzt: Menge bereits verwendeter Merk-IDs."""
     quellen = _quellen_laden(http)
     if not quellen:
-        raise KitFehler("Im Ordner quellen liegen keine lesbaren Dateien oder Links. Lade PDFs oder Textdateien "
-                        "hoch oder trage Webseiten in quellen/links.txt ein (Anleitung in der App, Rubrik 09).")
+        raise KitFehler(t("Im Ordner quellen liegen keine lesbaren Dateien oder Links. Lade PDFs oder Textdateien "
+                          "hoch oder trage Webseiten in quellen/links.txt ein (Anleitung in der App, Rubrik 09).",
+                          "The sources folder has no readable files or links. Upload PDFs or text files or add "
+                          "websites to sources/links.txt (guide in the app, section 09)."))
     alle = []
     for name, text in quellen:
         for i, stueck in enumerate(_abschnitte(text)):

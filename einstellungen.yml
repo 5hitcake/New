@@ -1,3 +1,4 @@
+sprache: "en"
 # ============================================================
 #  Insta-Autopilot – Einstellungen
 #  Hier stellst du alles ein. Zeilen mit # sind nur Erklärungen.
@@ -22,7 +23,7 @@ instagram_konto_id: "17841474886132946"
 #  Worum geht es? Für wen? Welcher Ton? Was soll es NICHT geben?
 # ------------------------------------------------------------
 account:
-  beschreibung: "Thema: Wissen rund um den Bodensee: Natur, Geschichte, Ausflugstipps. Zielgruppe: Urlauber und Einheimische. Ton: locker und humorvoll, in der Du-Form."
+  beschreibung: "Stoic philosophy for modern life: real quotes from ancient thinkers and practical tips for calm, focus and resilience. Audience: busy young professionals. Tone: calm, wise, encouraging."
 
   # Look aller KI-Bilder (Bild-Posts und Reels). Beispiele ansehen: Aktion "bildstile" starten.
   #   "auto" = passend zu deiner Beschreibung
@@ -52,7 +53,7 @@ texte:
   #   "eigene_quellen" = Fakten aus deinen eigenen Unterlagen im Ordner quellen
   #              (PDFs, Textdateien, Webseiten aus quellen/links.txt), mit Faktencheck
   #   "datei"  = deine eigenen Texte aus inhalte/posts.csv
-  quelle: "fakten"
+  quelle: "zitate"
 
   # Optional: leer lassen = aus deiner Beschreibung abgeleitet
   thema: ""
@@ -235,5 +236,4 @@ eigene_medien:
   # Bei false entsteht die Caption nur aus den Hashtags.
   text_einblenden: true
 
-ki_anbieter: "cloudflare"
-ki_textmodell: "@cf/openai/gpt-oss-120b"
+ki_anbieter: "pollinations"

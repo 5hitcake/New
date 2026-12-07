@@ -7,6 +7,7 @@ import random
 from datetime import date, datetime, timedelta
 
 from .einstellungen import POSTS_CSV, VERLAUF, KitFehler
+from .sprache import t
 
 # ---------------------------------------------------------------- Inhalte
 
@@ -17,15 +18,17 @@ def eintrag_id(text):
 
 def posts_laden(pfad=POSTS_CSV):
     if not os.path.exists(pfad):
-        raise KitFehler("Die Datei inhalte/posts.csv fehlt.")
+        raise KitFehler(t("Die Datei inhalte/posts.csv fehlt.", "The file content/posts.csv is missing."))
     with open(pfad, encoding="utf-8-sig", newline="") as f:
         probe = f.read(4096)
         f.seek(0)
         trenner = ";" if probe.count(";") >= probe.count(",") else ","
         leser = csv.DictReader(f, delimiter=trenner)
-        spalten = [s.strip().lower() for s in (leser.fieldnames or [])]
+        englisch = {"author": "autor", "category": "kategorie"}
+        spalten = [englisch.get(s.strip().lower(), s.strip().lower()) for s in (leser.fieldnames or [])]
         if "text" not in spalten:
-            raise KitFehler("posts.csv braucht in der ersten Zeile die Überschrift 'text' (optional: autor;kategorie).")
+            raise KitFehler(t("posts.csv braucht in der ersten Zeile die Überschrift 'text' (optional: autor;kategorie).",
+                              "posts.csv needs the heading 'text' in the first line (optional: author;category)."))
         leser.fieldnames = spalten
         eintraege, gesehen = [], set()
         for nr, zeile in enumerate(leser, start=2):
@@ -33,7 +36,8 @@ def posts_laden(pfad=POSTS_CSV):
             if not text:
                 continue
             if len(text) > 220:
-                raise KitFehler(f"posts.csv Zeile {nr}: Text ist zu lang ({len(text)} Zeichen, max. 220).")
+                raise KitFehler(t(f"posts.csv Zeile {nr}: Text ist zu lang ({len(text)} Zeichen, max. 220).",
+                                  f"posts.csv line {nr}: text is too long ({len(text)} characters, max. 220)."))
             eid = eintrag_id(text)
             if eid in gesehen:
                 continue
@@ -46,7 +50,8 @@ def posts_laden(pfad=POSTS_CSV):
                 "kategorie": (zeile.get("kategorie") or "").strip(),
             })
     if not eintraege:
-        raise KitFehler("posts.csv enthält keine Texte. Trage mindestens einen Spruch ein.")
+        raise KitFehler(t("posts.csv enthält keine Texte. Trage mindestens einen Spruch ein.",
+                          "posts.csv contains no texts. Add at least one line."))
     return eintraege
 
 
@@ -133,7 +138,7 @@ def token_faellig(verlauf, heute):
 
 def caption_bauen(cfg, eintrag, zufall=random):
     eigene = eintrag.get("hashtags") or cfg["hashtags_kategorie"].get(eintrag.get("kategorie", ""), [])
-    allgemein = [t for t in cfg["hashtags_allgemein"] if t not in eigene]
+    allgemein = [x for x in cfg["hashtags_allgemein"] if x not in eigene]
     anzahl = max(0, cfg["anzahl_hashtags"])
     aus_kategorie = zufall.sample(eigene, min(len(eigene), (anzahl + 1) // 2))
     rest = zufall.sample(allgemein, min(len(allgemein), anzahl - len(aus_kategorie)))
@@ -141,7 +146,8 @@ def caption_bauen(cfg, eintrag, zufall=random):
     zufall.shuffle(tags)
     autor = f"— {eintrag['autor']}" if eintrag.get("autor") else ""
     text = cfg["caption_vorlage"].replace("\\n", "\n")
-    text = text.replace("{text}", eintrag["text"]).replace("{autor}", autor).replace("{hashtags}", " ".join(tags))
+    text = text.replace("{text}", eintrag["text"]).replace("{autor}", autor).replace("{author}", autor)
+    text = text.replace("{hashtags}", " ".join(tags))
     while "\n\n\n" in text:  # leere Autor-Zeile nicht als Lücke stehen lassen
         text = text.replace("\n\n\n", "\n\n")
     return text.strip()[:2200]

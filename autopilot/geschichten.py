@@ -20,6 +20,7 @@ import time
 import requests
 
 from .einstellungen import EIGENE_TEXTE, KitFehler
+from .sprache import EN, WIKI, falsche_sprache, t
 
 WIKI_API = "https://{lang}.wikipedia.org/w/api.php"
 def _cf_oder_pollinations(nachrichten, modell):
@@ -51,9 +52,13 @@ HTTP.headers["User-Agent"] = "Insta-Autopilot/2.0 (Story-Reels aus Wikipedia)"
 # ---------------------------------------------------------------- Wikipedia
 
 def _sprache(schluessel):
-    """'en:Mary Celeste' -> ('en', 'Mary Celeste'); ohne Präfix Deutsch."""
+    """'en:Mary Celeste' -> ('en', 'Mary Celeste'); ohne Präfix die Sprache des Kits."""
     lang, sep, titel = schluessel.partition(":")
-    return (lang, titel) if sep and lang in ("de", "en") else ("de", schluessel)
+    return (lang, titel) if sep and lang in ("de", "en") else (WIKI, schluessel)
+
+
+def _praefix(lang):
+    return "" if lang == WIKI else f"{lang}:"
 
 
 def _wiki(params, lang, http=HTTP):
@@ -65,14 +70,15 @@ def _wiki(params, lang, http=HTTP):
             continue
         resp.raise_for_status()
         return resp.json()
-    raise KitFehler("Wikipedia ist gerade nicht erreichbar. Beim nächsten Lauf wird es erneut versucht.")
+    raise KitFehler(t("Wikipedia ist gerade nicht erreichbar. Beim nächsten Lauf wird es erneut versucht.",
+                      "Wikipedia is not reachable right now. The next run tries again."))
 
 
-def suchen(begriff, lang="de", http=HTTP, zufall=random):
+def suchen(begriff, lang=WIKI, http=HTTP, zufall=random):
     daten = _wiki({"action": "query", "list": "search", "srsearch": begriff, "srnamespace": 0,
                    "sroffset": zufall.choice([0, 0, 20, 40]), "srlimit": 20}, lang, http)
-    praefix = "" if lang == "de" else f"{lang}:"
-    return [praefix + t["title"] for t in daten.get("query", {}).get("search", [])]
+    praefix = _praefix(lang)
+    return [praefix + x["title"] for x in daten.get("query", {}).get("search", [])]
 
 
 def artikel(schluessel, http=HTTP):
@@ -88,8 +94,8 @@ def artikel(schluessel, http=HTTP):
     text = re.sub(r"\n{3,}", "\n\n", seite.get("extract", "")).strip()
     text = re.split(r"\n== (Literatur|Weblinks|Einzelnachweise|Rezeption|References|External links|"
                     r"Further reading|See also|In popular culture|Notes)", text)[0]
-    praefix = "" if lang == "de" else f"{lang}:"
-    andere = {(f"{ll['lang']}:" if ll["lang"] != "de" else "") + ll["title"]
+    praefix = _praefix(lang)
+    andere = {_praefix(ll["lang"]) + ll["title"]
               for ll in seite.get("langlinks", []) if ll.get("lang") in ("de", "en")}
     return praefix + seite["title"], seite["title"], text[:MAX_ZEICHEN], seite.get("fullurl", ""), andere
 
@@ -102,14 +108,15 @@ def kandidaten(g, benutzt, http=HTTP, zufall=random, vorschlaege=None):
     for titel in (vorschlaege() if vorschlaege else []):
         if titel not in benutzt:
             yield titel
-    suchen_liste = [(b, "de") for b in g["suchbegriffe"]] + [(b, "en") for b in g["suchbegriffe_englisch"]]
+    suchen_liste = [(b, WIKI) for b in g["suchbegriffe"]] + [(b, "en") for b in g["suchbegriffe_englisch"]]
     for _ in range(8):
         if not suchen_liste:
             return
         begriff, lang = zufall.choice(suchen_liste)
         for s in suchen(begriff, lang, http, zufall):
             titel = _sprache(s)[1]
-            if s not in benutzt and not titel.startswith(("Liste ", "List of ")) and "Begriffsklärung" not in titel:
+            if s not in benutzt and not titel.startswith(("Liste ", "List of ")) and "Begriffsklärung" not in titel \
+                    and "(disambiguation)" not in titel:
                 yield s
 
 
@@ -223,11 +230,144 @@ BOGEN = {
 }
 
 
+# ---- Englische Fassungen der KI-Anweisungen (gleicher Inhalt wie die deutschen) ----
+KOPF_EN = """You write scripts for short Instagram Reels in English. A narrator
+reads the text aloud, and the text is also shown on screen. An AI image is generated for every scene.
+
+Topic of the account: {thema}
+{beschreibung}"""
+
+QUELLEN_REGELN_EN = {
+    "eigene_quelle": """
+Turn the supplied section (from the user's own documents) into a Reel: depending on what the text offers, a short
+story or knowledge with the most interesting points. MOST IMPORTANT RULE: only content from this text, invent
+nothing. Plain language, no jargon without explanation. Give the Reel a short "titel".
+Answer with "geeignet": false only if the section has almost no usable content (e.g. a table of contents or
+an imprint).
+""",
+    "wissen_text": """
+The Reel teaches something. MOST IMPORTANT RULE: all facts, numbers and names come from the supplied article
+(Wikipedia or the travel guide Wikivoyage). Invent nothing. Explain it for a general audience: no jargon like
+"Campanian" or "orbital fenestra", use simple words instead ("about 75 million years ago", "eye socket").
+Answer with "geeignet": false only if the article contains almost no facts; otherwise adapt the topic to the
+article. If the given topic does not match the article, take the most surprising, vivid facts FROM THE ARTICLE
+instead and give the Reel a fitting "titel". Never state a misconception as fact. Give the Reel a short "titel".
+""",
+    "wissen": """
+The Reel shares useful knowledge on the user's topic: tips, a short how-to or surprising facts. Only state what
+is true: never present a misconception or a guess as fact. Only correct, widely accepted information. Do not
+invent studies, numbers or quotes. No health promises, no financial or legal advice, nothing dangerous.
+Concrete and practical rather than generic: "Switch your phone to grayscale in the evening" beats
+"Take care of yourself". Give the Reel a short "titel".
+""",
+    "nacherzaehlung": """
+Retell a well-known traditional story (e.g. from the Bible, legends, fairy tales, myths, fables). Stay close to
+the traditional version: same characters, same plot, same ending. Do not invent anything essential. Tell it in
+modern, lively English, respectful of faith and culture. If you are not sure about the plot, answer with
+"geeignet": false. Give the story a short "titel".
+""",
+    "nacherzaehlung_text": """
+Retell the story from the supplied text (original text or plot summary). MOST IMPORTANT RULE: only content from
+this text, invent nothing. Names, places and sequence exactly as in the text. Tell it in modern, lively English
+(not archaic language), respectfully. A short, famous phrase from the original may appear as a direct quote.
+Give the story a short "titel".
+""",
+    "wikipedia": """
+MOST IMPORTANT RULE: use ONLY facts from the Wikipedia article. Do not invent names, numbers, dates, quotes
+or details. If something is unresolved or disputed, say so clearly.
+
+Reject the article ("geeignet": false) if it does not fit the topic, has too little material for {szenen}
+scenes, children are victims of violence, sexual violence is central, it is about living private individuals
+after 2010, or it could promote hatred, terror or dehumanising conspiracy myths.
+""",
+    "eigene_texte": """
+MOST IMPORTANT RULE: use ONLY the content of the user's text. Do not add names, numbers, dates, quotes or
+details. If the text is short, stay close to it.
+
+Reject the text ("geeignet": false) only if it contains hatred, glorified violence or sexual content, or
+exposes real private individuals.
+""",
+    "fiktion": """
+Invent a NEW, completely fictional story that fits the account's topic and description exactly (place, time,
+mood). It must not look like a real event: no real people, no real companies, no real crimes, no specific real
+dates. Invented places and names are allowed.
+What makes it good: ONE concrete named place, ONE main character (or "you"), sensory details (sounds, smells,
+light), every scene raises the tension, and the last scene brings a surprising twist.
+No generic sentences like "In ancient times …" or "Ghosts still haunt it today". Creepy or thrilling yes, but no
+gore, no violence against children, no sexual content. Also give the story a short "titel".
+""",
+}
+
+REGELN_EN = """Rules:
+- hook.text: 1 gripping, complete sentence with 6 to 14 words, from the SAME story (same place, same
+  character). Ideally a detail from the twist that makes people curious without giving it away.
+- {szenen} scenes with 12 to 18 words each, every scene one complete, vivid sentence. {bogen}
+  No filler. Only simple, natural English words that people would actually say.
+- "frage": a short question to the viewers, at most 8 words, ending with "?". It refers to something that
+  really happens in the scenes. Everything the hook and the question promise (e.g. a scream, a curse) must
+  actually appear in the story.
+- Short sentences for reading aloud, numbers as digits, no emojis. Every sentence ends with . ? or !
+- Exactly 1 keyword per scene in *asterisks* (it gets highlighted in colour): the most important noun or the
+  surprise, not an adjective like "dark" or "cold".
+- Respectful, no gory details.
+- "bild": image description IN ENGLISH, 10 to 25 words: place, mood, light, objects.
+  No recognisable real people (prefer silhouettes), no text in the image, no blood.
+- "hashtags": 2 to 3 fitting English hashtags.
+- Keep the JSON keys exactly as shown (they are German), but write all values in English."""
+
+BOGEN_EN = {
+    "wissen": ("Structure: each scene ONE tip, step or fact, in a sensible order. The last scene sums up or "
+               "delivers the most important tip. The hook makes people curious (a surprising statement or "
+               "question). The question invites people to join in: for tips e.g. which one they will try first, "
+               "for facts a question of wonder or opinion that fits the content."),
+    "nacherzaehlung": ("Arc as in the original: situation, turning point, climax, ending. The last scene brings "
+                       "the ending or the lesson of the story."),
+    "geschichte": ("Arc: place and time, event, surprising detail, explanations or theories, resolution or open "
+                   "ending. The LAST scene is the twist: something unexpected that puts everything before it in "
+                   "a new light."),
+}
+
+FAKTENCHECK_EN = """You check a Reel script against its source text (hook = 0, scenes from 1).
+Report ONLY real content errors: a number, a name, a place, a time, an event or a cause that is different in the
+source text or completely made up, or a claim that the source text explicitly calls false.
+NOT errors: simplifications, casual wording, punchy phrasing for social media, missing qualifiers like
+"according to researchers" or "about", questions, tips and general knowledge.
+When in doubt, do NOT report it.
+Answer ONLY with JSON: {"falsch": [numbers], "gruende": ["short reason per number"]}"""
+
+IDEEN_EN = {
+    "wikipedia": ('Name {n} specific titles of ENGLISH Wikipedia articles (exactly as the article title) that make '
+                  'a gripping short, true story and fit the account exactly. Only single events, places, cases, '
+                  'discoveries or stories, no broad topics (e.g. not "Bible" but "Noah\'s Ark"), no lists, no living '
+                  'private individuals. JSON: {{"ideen": [{{"titel": "..."}}]}}'),
+    "nacherzaehlung": ('Name {n} well-known traditional stories that fit the account description exactly (depending '
+                       'on the account from legends, fairy tales, myths, fables, folklore or, only for faith '
+                       'accounts, the Bible). For Bible stories put the exact Bible reference in "stelle" (e.g. '
+                       '"Luke 15:11-32" or "Genesis 6-9"), otherwise the origin (e.g. "Brothers Grimm", "Greek '
+                       'mythology", "Aesop"). As "titel" use the well-known English title (e.g. "Hansel and Gretel", '
+                       '"The Pied Piper of Hamelin"). JSON: {{"ideen": [{{"titel": "...", "stelle": "..."}}]}}'),
+    "wissen": ('Name {n} specific topics for one short knowledge Reel each that fit the account exactly: tips, small '
+               'how-tos or surprising facts. Match the kind to the topic: for subject topics, amazing facts about '
+               'something specific (e.g. "How fast was Tyrannosaurus?"), for practical topics, tips (e.g. "3 mistakes '
+               'when boiling potatoes"). No formats like "myths" or "myth vs. truth", no questions to the user about '
+               'their own photos or things. For factual knowledge (e.g. animals, history, nature, technology, space) '
+               'put the title of the ENGLISH Wikipedia article containing the facts in "wikipedia" (e.g. '
+               '"Tyrannosaurus"). For a travel destination put the place or region in "reiseziel" (e.g. "Lisbon"). '
+               'For practical tips without a fitting article leave both empty. '
+               'JSON: {{"ideen": [{{"titel": "...", "wikipedia": "article title or empty", '
+               '"reiseziel": "place or empty"}}]}}'),
+}
+
+
 def system_prompt(thema, quelle="wikipedia", szenen=6, beschreibung=""):
-    zusatz = f"Beschreibung des Accounts: {beschreibung}\n" if beschreibung else ""
-    bogen = BOGEN["wissen"] if quelle.startswith("wissen") else (
-        BOGEN["nacherzaehlung"] if quelle.startswith("nacherzaehlung") else BOGEN["geschichte"])
-    text = KOPF.format(thema=thema, beschreibung=zusatz) + QUELLEN_REGELN[quelle] + FORMAT + REGELN
+    zusatz = t(f"Beschreibung des Accounts: {beschreibung}\n", f"Account description: {beschreibung}\n") \
+        if beschreibung else ""
+    b = BOGEN_EN if EN else BOGEN
+    bogen = b["wissen"] if quelle.startswith("wissen") else (
+        b["nacherzaehlung"] if quelle.startswith("nacherzaehlung") else b["geschichte"])
+    regeln = QUELLEN_REGELN_EN if EN else QUELLEN_REGELN
+    text = (KOPF_EN if EN else KOPF).format(thema=thema, beschreibung=zusatz) + regeln[quelle] + FORMAT + (
+        REGELN_EN if EN else REGELN)
     return text.replace("{szenen}", str(szenen)).replace("{bogen}", bogen)
 
 
@@ -273,46 +413,50 @@ def _woerter(text):
     return len(re.sub(r"[*]", "", text).split())
 
 
-ENGLISCH = {"the", "and", "were", "with", "when", "of", "from", "yet", "already", "has", "have", "been", "its", "it", "is", "are", "they", "their", "this", "that", "which", "including", "ensuring", "often", "visit", "experience", "first", "protected", "found", "added", "list", "life", "lakeside", "thick", "long", "years", "ago", "as", "by"}
-
-
 def englisch(text):
-    """True, wenn ein Satz offensichtlich (teilweise) englisch ist."""
-    woerter = re.findall(r"[a-zA-Z']+", str(text).lower())
-    return sum(w in ENGLISCH for w in woerter) >= 2
+    """True, wenn ein Satz in der falschen Sprache geschrieben ist (im deutschen Kit: englisch)."""
+    return falsche_sprache(text)
 
 
 def pruefen(skript, soll=6):
-    """Liste von Problemen; leer = in Ordnung."""
+    """Liste von Problemen; leer = in Ordnung. Die Meldungen gehen als Korrekturwunsch an die KI zurück."""
     p = []
     teile = [(skript.get("hook") or {}).get("text", "")] + [s.get("text", "") for s in skript.get("szenen") or []
                                                            if isinstance(s, dict)] + [skript.get("frage", "")]
-    if any(englisch(t) for t in teile):
-        p.append("Teile sind auf Englisch. Schreibe ALLES auf Deutsch, jeden Satz, auch wenn die Quelle "
-                 "englisch ist oder du auf Englisch nachdenkst")
+    if any(englisch(x) for x in teile):
+        p.append(t("Teile sind auf Englisch. Schreibe ALLES auf Deutsch, jeden Satz, auch wenn die Quelle "
+                   "englisch ist oder du auf Englisch nachdenkst",
+                   "Parts are not in English. Write EVERYTHING in English, every sentence, even if the source "
+                   "is in another language"))
     hook = skript.get("hook") or {}
     if not hook.get("text") or not hook.get("bild"):
-        p.append("hook braucht text und bild")
+        p.append(t("hook braucht text und bild", "hook needs text and bild"))
     elif _woerter(hook["text"]) > 16:
-        p.append("hook ist zu lang (max. 14 Wörter)")
-    elif re.search(r"[.!?]\s+\*?[\wÄÖÜäöüß-]+\*?[.!?]?$", hook["text"]):
-        p.append("hook: am Ende hängt ein einzelnes Wort, bitte nur der Satz")
+        p.append(t("hook ist zu lang (max. 14 Wörter)", "hook is too long (max. 14 words)"))
+    elif re.search(r"[.!?]\s+\*?[\wÄÖÜäöüß'-]+\*?[.!?]?$", hook["text"]):
+        p.append(t("hook: am Ende hängt ein einzelnes Wort, bitte nur der Satz",
+                   "hook: a single word is dangling at the end, only the sentence please"))
     elif _woerter(hook["text"]) < 5:
-        p.append("hook ist zu kurz: ein ganzer, neugierig machender Satz mit 6 bis 14 Wörtern")
+        p.append(t("hook ist zu kurz: ein ganzer, neugierig machender Satz mit 6 bis 14 Wörtern",
+                   "hook is too short: one complete, intriguing sentence with 6 to 14 words"))
     szenen = skript.get("szenen") or []
     if not max(3, soll - 1) <= len(szenen) <= soll + 2:
-        p.append(f"es müssen {soll} Szenen sein, nicht {len(szenen)}")
+        p.append(t(f"es müssen {soll} Szenen sein, nicht {len(szenen)}",
+                   f"there must be {soll} scenes, not {len(szenen)}"))
     for i, s in enumerate(szenen, 1):
         if not isinstance(s, dict) or not s.get("text") or not s.get("bild"):
-            p.append(f"Szene {i} braucht text und bild")
+            p.append(t(f"Szene {i} braucht text und bild", f"scene {i} needs text and bild"))
         elif not 9 <= _woerter(s["text"]) <= 24:
-            p.append(f"Szene {i} hat {_woerter(s['text'])} Wörter, nötig sind 12 bis 18")
-        elif re.search(r"[.!?]\s+\*?[\wÄÖÜäöüß-]+\*?[.!?]?$", s["text"]):
-            p.append(f"Szene {i}: am Ende hängt ein einzelnes Wort. Das Schlüsselwort im Satz mit *Sternchen* "
-                     "markieren, nicht extra anhängen")
+            p.append(t(f"Szene {i} hat {_woerter(s['text'])} Wörter, nötig sind 12 bis 18",
+                       f"scene {i} has {_woerter(s['text'])} words, 12 to 18 are needed"))
+        elif re.search(r"[.!?]\s+\*?[\wÄÖÜäöüß'-]+\*?[.!?]?$", s["text"]):
+            p.append(t(f"Szene {i}: am Ende hängt ein einzelnes Wort. Das Schlüsselwort im Satz mit *Sternchen* "
+                       "markieren, nicht extra anhängen",
+                       f"scene {i}: a single word is dangling at the end. Mark the keyword inside the sentence "
+                       "with *asterisks*, do not append it"))
     frage = str(skript.get("frage", ""))
     if not frage.endswith("?") or _woerter(frage) > 10:
-        p.append("frage muss kurz sein und mit ? enden")
+        p.append(t("frage muss kurz sein und mit ? enden", "frage must be short and end with ?"))
     return p
 
 
@@ -338,10 +482,10 @@ def aufraeumen(skript):
         s["bild"] = re.sub(r"[*]", "", str(s["bild"])).strip()
     skript["hook"]["bild"] = re.sub(r"[*]", "", str(skript["hook"]["bild"])).strip()
     tags = []
-    for t in skript.get("hashtags") or []:
-        t = "#" + re.sub(r"[^\wäöüß]", "", str(t).lower())
-        if len(t) > 2 and t not in tags:
-            tags.append(t)
+    for tag in skript.get("hashtags") or []:
+        tag = "#" + re.sub(r"[^\wäöüß]", "", str(tag).lower())
+        if len(tag) > 2 and tag not in tags:
+            tags.append(tag)
     skript["hashtags"] = tags[:3]
     return skript
 
@@ -357,13 +501,16 @@ def _cloudflare_chat(nachrichten, modell, http=HTTP):
                      json={"messages": nachrichten, "max_tokens": 6000 if "gpt-oss" in modell else 2500,
                            "temperature": 0.6})
     if resp.status_code in (401, 403) and "5035" not in resp.text:  # 5035 = Modell nur im Bezahl-Tarif
-        raise KitFehler("Cloudflare lehnt den Zugang ab. Prüfe CLOUDFLARE_ACCOUNT_ID und ob der API-Token "
-                        "die Berechtigung 'Workers AI' hat.")
+        raise KitFehler(t("Cloudflare lehnt den Zugang ab. Prüfe CLOUDFLARE_ACCOUNT_ID und ob der API-Token "
+                          "die Berechtigung 'Workers AI' hat.",
+                          "Cloudflare denies access. Check CLOUDFLARE_ACCOUNT_ID and that the API token has the "
+                          "'Workers AI' permission."))
     if not resp.ok:
         from .einstellungen import KONTINGENT_HINWEIS, kontingent_leer
         if kontingent_leer(resp.text):
             if os.environ.get("POLLINATIONS_API_KEY", "").strip():
-                print("  Cloudflare-Kontingent leer, nehme Pollinations")
+                print(t("  Cloudflare-Kontingent leer, nehme Pollinations",
+                        "  Cloudflare allowance used up, using Pollinations"))
                 return _pollinations_chat(nachrichten)
             raise KitFehler(KONTINGENT_HINWEIS)
         raise RuntimeError(f"{modell}: HTTP {resp.status_code} {resp.text[:200]}")
@@ -385,7 +532,8 @@ def _pollinations_chat(nachrichten, modell=None, http=HTTP):
     """Optional: Text über pollinations.ai (OpenAI-kompatibel, Secret POLLINATIONS_API_KEY)."""
     schluessel = os.environ.get("POLLINATIONS_API_KEY", "").strip()
     if not schluessel:
-        raise KitFehler("Für Pollinations fehlt das Secret POLLINATIONS_API_KEY.")
+        raise KitFehler(t("Für Pollinations fehlt das Secret POLLINATIONS_API_KEY.",
+                          "The secret POLLINATIONS_API_KEY is missing for Pollinations."))
     resp = http.post("https://gen.pollinations.ai/v1/chat/completions", timeout=180,
                      headers={"Authorization": f"Bearer {schluessel}"},
                      json={"model": os.environ.get("KIT_POLLINATIONS_MODELL") or POLLINATIONS_MODELL,
@@ -399,14 +547,16 @@ def _pollinations_chat(nachrichten, modell=None, http=HTTP):
 def _claude_chat(nachrichten, http=HTTP):
     schluessel = os.environ.get("ANTHROPIC_API_KEY", "").strip()
     if not schluessel:
-        raise KitFehler("text_ki ist \"claude\", aber das Secret ANTHROPIC_API_KEY fehlt.")
+        raise KitFehler(t("text_ki ist \"claude\", aber das Secret ANTHROPIC_API_KEY fehlt.",
+                          "text_ai is \"claude\", but the secret ANTHROPIC_API_KEY is missing."))
     system = nachrichten[0]["content"]
     resp = http.post("https://api.anthropic.com/v1/messages", timeout=180,
                      headers={"x-api-key": schluessel, "anthropic-version": "2023-06-01"},
                      json={"model": CLAUDE_MODELL, "max_tokens": 2500, "system": system,
                            "messages": nachrichten[1:]})
     if resp.status_code in (401, 403):
-        raise KitFehler("Die Claude-API lehnt den Schlüssel ab (ANTHROPIC_API_KEY prüfen).")
+        raise KitFehler(t("Die Claude-API lehnt den Schlüssel ab (ANTHROPIC_API_KEY prüfen).",
+                          "The Claude API rejects the key (check ANTHROPIC_API_KEY)."))
     if not resp.ok:
         raise RuntimeError(f"Claude: HTTP {resp.status_code} {resp.text[:200]}")
     return "".join(b.get("text", "") for b in resp.json().get("content", []))
@@ -427,8 +577,9 @@ Antworte NUR mit JSON: {"falsch": [Nummern], "gruende": ["kurz je Nummer"]}"""
 def faktencheck(skript, quelltext, chat, modell):
     """Liste von Problemen (leer = alles durch die Quelle gedeckt)."""
     zeilen = [f"0: {skript['hook']['text']}"] + [f"{i}: {x['text']}" for i, x in enumerate(skript["szenen"], 1)]
-    nachrichten = [{"role": "system", "content": FAKTENCHECK},
-                   {"role": "user", "content": "Quelltext:\n" + quelltext[:9000] + "\n\nSkript:\n" + "\n".join(zeilen)}]
+    nachrichten = [{"role": "system", "content": FAKTENCHECK_EN if EN else FAKTENCHECK},
+                   {"role": "user", "content": t("Quelltext:\n", "Source text:\n") + quelltext[:9000]
+                    + t("\n\nSkript:\n", "\n\nScript:\n") + "\n".join(zeilen)}]
     try:
         daten = _json_aus(chat(nachrichten, modell))
     except KitFehler:
@@ -437,30 +588,36 @@ def faktencheck(skript, quelltext, chat, modell):
         return []
     falsch = [n for n in daten.get("falsch") or [] if isinstance(n, int)]
     gruende = [str(x) for x in daten.get("gruende") or []]
-    return [f"Szene {n}: {gruende[i] if i < len(gruende) else 'nicht durch die Quelle gedeckt'}"
+    # "Szene N:" bleibt in beiden Sprachen gleich, weil skript_schreiben die Nummern daraus liest
+    return [f"Szene {n}: {gruende[i] if i < len(gruende) else t('nicht durch die Quelle gedeckt', 'not covered by the source')}"
             for i, n in enumerate(falsch)]
 
 
 def skript_schreiben(g, titel, text, chat=None, quelle="wikipedia"):
     """Gibt (skript, None) oder (None, Grund) zurück. Bei quelle="fiktion" ist text die Anregung."""
-    englisch = bool(re.search(r"\b(the|and|was|were)\b", text[:2000])) and not re.search(
-        r"\b(und|der|die|das)\b", text[:2000])
-    hinweis = " Der Text ist englisch: schreibe trotzdem auf DEUTSCH und übersetze genau." if englisch else ""
+    fremd = _fremdsprachig(text)
+    hinweis = t(" Der Text ist englisch: schreibe trotzdem auf DEUTSCH und übersetze genau.",
+                " The text is in another language: still write in ENGLISH and translate accurately.") if fremd else ""
     if quelle in ("fiktion", "wissen", "nacherzaehlung"):
         nutzer = text
     elif quelle == "eigene_quelle":
-        nutzer = f"Abschnitt aus der Quelle „{titel}“:\n\n{text}"
+        nutzer = t(f"Abschnitt aus der Quelle „{titel}“:", f'Section from the source "{titel}":') + hinweis \
+            + f"\n\n{text}"
     elif quelle == "wissen_text":
-        nutzer = (f'Ungefähres Thema (darf frei angepasst werden): {titel}\n'
-                  'Steht dazu nichts im Artikel, wähle einfach die staunenswertesten Fakten AUS DEM ARTIKEL '
-                  f'und gib dem Reel einen passenden neuen "titel".\n\nArtikel:\n\n{text}')
+        nutzer = t(f'Ungefähres Thema (darf frei angepasst werden): {titel}\n'
+                   'Steht dazu nichts im Artikel, wähle einfach die staunenswertesten Fakten AUS DEM ARTIKEL '
+                   f'und gib dem Reel einen passenden neuen "titel".\n\nArtikel:\n\n{text}',
+                   f'Rough topic (may be adapted freely): {titel}\n'
+                   'If the article says nothing about it, simply pick the most amazing facts FROM THE ARTICLE '
+                   f'and give the Reel a fitting new "titel".{hinweis}\n\nArticle:\n\n{text}')
     elif quelle == "nacherzaehlung_text":
-        nutzer = f'Originaltext "{titel}":\n\n{text}'
+        nutzer = t(f'Originaltext "{titel}":', f'Original text "{titel}":') + hinweis + f"\n\n{text}"
     elif quelle == "eigene_texte":
-        nutzer = f'Text des Nutzers "{titel}".{hinweis}\n\n{text}'
+        nutzer = t(f'Text des Nutzers "{titel}".', f'User\'s text "{titel}".') + f"{hinweis}\n\n{text}"
     else:
-        nutzer = f'Wikipedia-Artikel "{titel}".{hinweis}\n\n{text}'
-    nachrichten = [{"role": "system", "content": system_prompt(g["thema"] or "Spannende Geschichten", quelle,
+        nutzer = t(f'Wikipedia-Artikel "{titel}".', f'Wikipedia article "{titel}".') + f"{hinweis}\n\n{text}"
+    nachrichten = [{"role": "system", "content": system_prompt(g["thema"] or t("Spannende Geschichten",
+                                                                               "Fascinating stories"), quelle,
                                                                g.get("szenen", 6), g.get("beschreibung", ""))},
                    {"role": "user", "content": nutzer}]
     if chat is None:
@@ -489,11 +646,14 @@ def skript_schreiben(g, titel, text, chat=None, quelle="wikipedia"):
                     nochmal_gefragt = True
                     nachrichten = nachrichten[:2] + [
                         {"role": "assistant", "content": json.dumps(skript, ensure_ascii=False)},
-                        {"role": "user", "content": "Dann wähle stattdessen die staunenswertesten Fakten, die IM "
-                         "ARTIKEL stehen und zum Account passen, und gib dem Reel einen neuen passenden \"titel\". "
-                         "\"geeignet\": true. Nur JSON."}]
+                        {"role": "user", "content": t(
+                            "Dann wähle stattdessen die staunenswertesten Fakten, die IM ARTIKEL stehen und zum "
+                            "Account passen, und gib dem Reel einen neuen passenden \"titel\". \"geeignet\": true. "
+                            "Nur JSON.",
+                            "Then pick the most amazing facts that ARE IN THE ARTICLE and fit the account instead, "
+                            "and give the Reel a new fitting \"titel\". \"geeignet\": true. JSON only.")}]
                     continue
-                return None, f"passt nicht: {skript.get('grund', '')}"
+                return None, PASST_NICHT + f": {skript.get('grund', '')}"
             probleme = pruefen(skript, g.get("szenen", 6))
             if not probleme and quelle in GEPRUEFTE_QUELLEN:
                 falsch = faktencheck(skript, text, chat, modell)
@@ -501,20 +661,34 @@ def skript_schreiben(g, titel, text, chat=None, quelle="wikipedia"):
                 rest = [x for i, x in enumerate(skript["szenen"], 1) if i not in nummern]
                 if falsch and 0 not in nummern and len(rest) >= max(4, g.get("szenen", 6) - 2):
                     # Beanstandete Szenen einfach weglassen statt neu schreiben: sicher und spart Kontingent
-                    print(f"  Faktencheck: Szene(n) {sorted(nummern)} weggelassen")
+                    print(t(f"  Faktencheck: Szene(n) {sorted(nummern)} weggelassen",
+                            f"  Fact check: left out scene(s) {sorted(nummern)}"))
                     skript["szenen"] = rest
                     falsch = []
                 if falsch:
-                    print(f"  Faktencheck: {'; '.join(falsch)[:300]}")
-                    probleme = ["Diese Aussagen stimmen nicht mit dem Quelltext überein, nur Fakten aus dem Text "
-                                "verwenden: " + "; ".join(falsch)]
+                    print(t("  Faktencheck: ", "  Fact check: ") + "; ".join(falsch)[:300])
+                    probleme = [t("Diese Aussagen stimmen nicht mit dem Quelltext überein, nur Fakten aus dem Text "
+                                  "verwenden: ", "These statements do not match the source text, use only facts "
+                                  "from the text: ") + "; ".join(falsch)]
             if not probleme:
                 return aufraeumen(skript), None
             fehler.append(f"{modell}: {'; '.join(probleme[:2])}")
             nachrichten = nachrichten[:2] + [
                 {"role": "assistant", "content": json.dumps(skript, ensure_ascii=False)},
-                {"role": "user", "content": "Bitte korrigieren: " + "; ".join(probleme) + ". Nur JSON."}]
-    return None, "KI-Fehler: " + " | ".join(fehler[-3:])
+                {"role": "user", "content": t("Bitte korrigieren: ", "Please fix: ") + "; ".join(probleme)
+                 + t(". Nur JSON.", ". JSON only.")}]
+    return None, t("KI-Fehler: ", "AI error: ") + " | ".join(fehler[-3:])
+
+
+PASST_NICHT = t("passt nicht", "does not fit")
+
+
+def _fremdsprachig(text):
+    """True, wenn ein Quelltext überwiegend nicht in der Sprache des Kits ist."""
+    woerter = re.findall(r"[a-zäöüß]+", text[:3000].lower())
+    de = sum(w in ("und", "der", "die", "das", "ist", "nicht", "mit", "von", "sich") for w in woerter)
+    en = sum(w in ("the", "and", "was", "were", "is", "not", "with", "of", "which") for w in woerter)
+    return (de > en) if EN else (en > 3 * max(de, 1))
 
 
 IDEEN = {
@@ -545,12 +719,16 @@ IDEEN = {
 
 def ideen(g, art, bisher, chat=None, n=8, zufall=random):
     """Lässt die KI passende Ideen vorschlagen (Artikel, Geschichten oder Themen). Liste von Dicts, ggf. leer."""
-    system = ("Du hilfst bei der Planung eines deutschsprachigen Instagram-Accounts.\n"
-              f"Beschreibung des Accounts: {g.get('beschreibung') or g.get('thema')}\n"
-              f"Thema: {g.get('thema', '')}\nAntworte NUR mit JSON.")
-    auftrag = IDEEN[art].format(n=n)
+    system = t("Du hilfst bei der Planung eines deutschsprachigen Instagram-Accounts.\n"
+               f"Beschreibung des Accounts: {g.get('beschreibung') or g.get('thema')}\n"
+               f"Thema: {g.get('thema', '')}\nAntworte NUR mit JSON.",
+               "You help plan an English-language Instagram account.\n"
+               f"Account description: {g.get('beschreibung') or g.get('thema')}\n"
+               f"Topic: {g.get('thema', '')}\nAnswer ONLY with JSON. Keep the JSON keys exactly as requested.")
+    auftrag = (IDEEN_EN if EN else IDEEN)[art].format(n=n)
     if bisher:
-        auftrag += " Diese gab es schon, schlage andere vor: " + "; ".join(list(bisher)[-60:])
+        auftrag += t(" Diese gab es schon, schlage andere vor: ", " These were already used, suggest others: ") \
+            + "; ".join(list(bisher)[-60:])
     nachrichten = [{"role": "system", "content": system}, {"role": "user", "content": auftrag}]
     if chat is None:
         if g.get("text_ki") == "claude":
@@ -565,7 +743,7 @@ def ideen(g, art, bisher, chat=None, n=8, zufall=random):
         except KitFehler:
             raise
         except Exception as exc:  # noqa: BLE001 - nächstes Modell
-            print(f"  Ideen von {modell} fehlgeschlagen: {exc}")
+            print(t(f"  Ideen von {modell} fehlgeschlagen: {exc}", f"  Ideas from {modell} failed: {exc}"))
             continue
         liste = [i for i in (daten.get("ideen") or []) if isinstance(i, dict) and str(i.get("titel", "")).strip()]
         if liste:
@@ -585,7 +763,8 @@ def _reiseartikel(ort):
     try:
         s = wikimedia.reiseartikel(ort)
     except Exception as exc:  # noqa: BLE001 - dann eben Wikipedia oder ohne Artikel
-        print(f"  Wikivoyage nicht erreichbar ({type(exc).__name__})")
+        print(t(f"  Wikivoyage nicht erreichbar ({type(exc).__name__})",
+                f"  Wikivoyage not reachable ({type(exc).__name__})"))
         return None
     return (s[0], s[0], s[1], s[2]) if s else None
 
@@ -597,10 +776,11 @@ def _wissensartikel(titel, http=HTTP):
     try:
         a = artikel(titel, http)
         if not a:
-            treffer = [t for t in suchen(titel, "de", http, random.Random(0))[:3] if _titel_passt(t, titel)][:1]
+            treffer = [x for x in suchen(titel, WIKI, http, random.Random(0))[:3] if _titel_passt(x, titel)][:1]
             a = artikel(treffer[0], http) if treffer else None
     except Exception as exc:  # noqa: BLE001 - dann eben ohne Artikel
-        print(f"  Wikipedia nicht erreichbar ({type(exc).__name__}), schreibe ohne Artikel")
+        print(t(f"  Wikipedia nicht erreichbar ({type(exc).__name__}), schreibe ohne Artikel",
+                f"  Wikipedia not reachable ({type(exc).__name__}), writing without an article"))
         return None
     return a if a and len(a[2]) >= 800 else None
 
@@ -609,7 +789,8 @@ def _wissen(g, verlauf, http=HTTP, chat=None, zufall=random):
     bisher = _bisherige_titel(verlauf, "wissen:")
     vorschlaege = ideen(g, "wissen", bisher, chat, zufall=zufall)
     if not vorschlaege:
-        vorschlaege = [{"titel": zufall.choice(g["suchbegriffe"] or [g["thema"] or "Tipps zum Thema"])}]
+        vorschlaege = [{"titel": zufall.choice(g["suchbegriffe"] or [g["thema"] or t("Tipps zum Thema",
+                                                                                      "Tips on the topic")])}]
     vorschlaege.sort(key=lambda i: 0 if (i.get("wikipedia") or i.get("reiseziel")) else 1)
     for idee in vorschlaege[:3]:
         titel = str(idee["titel"]).strip()[:120]
@@ -625,23 +806,28 @@ def _wissen(g, verlauf, http=HTTP, chat=None, zufall=random):
             skript, grund = skript_schreiben(g, titel, a[2][:9000], chat, quelle="wissen_text")
             quelle = a[1]
         else:
-            skript, grund = skript_schreiben(g, titel, f"Schreibe ein Wissens-Reel zum Thema: {titel}.", chat,
+            skript, grund = skript_schreiben(g, titel, t(f"Schreibe ein Wissens-Reel zum Thema: {titel}.",
+                                                         f"Write a knowledge Reel on the topic: {titel}."), chat,
                                              quelle="wissen")
             quelle = ""
         if skript:
             skript.update(quelle_art="wissen", quelle=quelle, titel=skript.get("titel") or titel,
-                          merken=[f"wissen:{titel}"],
+                          merken=list(dict.fromkeys([f"wissen:{titel}", f"wissen:{skript.get('titel') or titel}"])),
                           quelle_projekt=projekt if quelle else "")
-            print(f"+ {titel}: Skript geschrieben")
+            print(f"+ {titel}: " + GESCHRIEBEN)
             return skript
         print(f"- {titel}: {grund}")
-    raise KitFehler("Die KI konnte gerade kein Wissens-Reel schreiben. Beim nächsten Lauf neuer Versuch.")
+    raise KitFehler(t("Die KI konnte gerade kein Wissens-Reel schreiben. Beim nächsten Lauf neuer Versuch.",
+                      "The AI could not write a knowledge Reel right now. The next run tries again."))
+
+
+GESCHRIEBEN = t("Skript geschrieben", "script written")
 
 
 def _titel_kern(t):
-    t = re.sub(r"\(.*?\)", " ", t.lower())
-    t = re.sub(r"^(die|der|das|ein|eine)\s+", "", t.strip())
-    return re.sub(r"[^a-zäöüß0-9 ]", "", t).strip()
+    x = re.sub(r"\(.*?\)", " ", t.lower())
+    x = re.sub(r"^(die|der|das|ein|eine|the|a|an)\s+", "", x.strip())
+    return re.sub(r"[^a-zäöüß0-9 ]", "", x).strip()
 
 
 def _titel_passt(gefunden, gesucht):
@@ -658,7 +844,8 @@ def _originaltext(titel, herkunft):
     try:
         return wikimedia.originaltext(titel, herkunft)
     except Exception as exc:  # noqa: BLE001 - dann aus dem Wissen der KI
-        print(f"  Wikisource nicht erreichbar ({type(exc).__name__}), erzähle ohne Originaltext")
+        print(t(f"  Wikisource nicht erreichbar ({type(exc).__name__}), erzähle ohne Originaltext",
+                f"  Wikisource not reachable ({type(exc).__name__}), retelling without original text"))
         return None
 
 
@@ -668,7 +855,8 @@ def _nacherzaehlung(g, verlauf, chat=None, zufall=random):
     bisher = _bisherige_titel(verlauf, "erz:")
     vorschlaege = ideen(g, "nacherzaehlung", bisher, chat, zufall=zufall)
     if not vorschlaege:
-        raise KitFehler("Die KI hat gerade keine passende Geschichte vorgeschlagen. Beim nächsten Lauf neuer Versuch.")
+        raise KitFehler(t("Die KI hat gerade keine passende Geschichte vorgeschlagen. Beim nächsten Lauf neuer Versuch.",
+                          "The AI did not suggest a fitting story right now. The next run tries again."))
     for idee in vorschlaege[:4]:
         titel = str(idee["titel"]).strip()[:120]
         stelle = str(idee.get("stelle") or "").strip()[:80]
@@ -691,28 +879,32 @@ def _nacherzaehlung(g, verlauf, chat=None, zufall=random):
                     a = kandidat
                     break
                 if kandidat:
-                    print(f"  Wikipedia-Artikel „{kandidat[1]}“ passt nicht zu „{suchtitel}“")
+                    print(t(f"  Wikipedia-Artikel „{kandidat[1]}“ passt nicht zu „{suchtitel}“",
+                            f'  Wikipedia article "{kandidat[1]}" does not match "{suchtitel}"'))
             if a:
                 original, projekt, artikel_titel = (stelle, a[2][:9000]), "wikipedia", a[1]
         if not original and idee is not vorschlaege[:4][-1]:
-            print(f"- {titel}: keine verlässliche Vorlage gefunden, nehme die nächste Idee")
+            print(t(f"- {titel}: keine verlässliche Vorlage gefunden, nehme die nächste Idee",
+                    f"- {titel}: no reliable source found, taking the next idea"))
             continue
         if original:
             stelle, text = original
             skript, grund = skript_schreiben(g, f"{titel} ({stelle})" if stelle else titel, text, chat,
                                              quelle="nacherzaehlung_text")
         else:
-            auftrag = f"Erzähle diese Geschichte nach: {titel}" + (f" (Herkunft: {stelle})." if stelle else ".")
+            auftrag = t(f"Erzähle diese Geschichte nach: {titel}", f"Retell this story: {titel}") + (
+                t(f" (Herkunft: {stelle}).", f" (origin: {stelle}).") if stelle else ".")
             skript, grund = skript_schreiben(g, titel, auftrag, chat, quelle="nacherzaehlung")
         if skript:
             skript.update(quelle_art="nacherzaehlung", quelle=stelle, titel=titel, merken=[f"erz:{titel}"],
                           quelle_projekt=projekt, quelle_artikel=artikel_titel)
-            print(f"+ {titel} ({stelle or 'überliefert'}): Skript geschrieben")
+            print(f"+ {titel} ({stelle or t('überliefert', 'traditional')}): " + GESCHRIEBEN)
             return skript
         print(f"- {titel}: {grund}")
-        if grund.startswith("passt nicht"):
+        if grund.startswith(PASST_NICHT):
             verlauf["wiki_abgelehnt"] = (verlauf.get("wiki_abgelehnt", []) + [f"erz:{titel}"])[-500:]
-    raise KitFehler("Gerade ließ sich keine Geschichte nacherzählen. Beim nächsten Lauf neuer Versuch.")
+    raise KitFehler(t("Gerade ließ sich keine Geschichte nacherzählen. Beim nächsten Lauf neuer Versuch.",
+                      "No story could be retold right now. The next run tries again."))
 
 
 def _eigene_quellen(g, verlauf, chat=None):
@@ -726,12 +918,13 @@ def _eigene_quellen(g, verlauf, chat=None):
         skript, grund = skript_schreiben(g, anzeige, text, chat, quelle="eigene_quelle")
         if skript:
             skript.update(quelle_art="eigene_quellen", quelle=anzeige, merken=[f"quelle:{kennung}"])
-            print(f"+ {anzeige} (Abschnitt {kennung}): Skript geschrieben")
+            print(f"+ {anzeige} ({t('Abschnitt', 'section')} {kennung}): " + GESCHRIEBEN)
             return skript
-        print(f"- {anzeige} (Abschnitt {kennung}): {grund}")
+        print(f"- {anzeige} ({t('Abschnitt', 'section')} {kennung}): {grund}")
         benutzt.add(kennung)
         verlauf["wiki_abgelehnt"] = (verlauf.get("wiki_abgelehnt", []) + [f"quelle:{kennung}"])[-500:]
-    raise KitFehler("Aus deinen eigenen Quellen ließ sich gerade kein Reel schreiben. Beim nächsten Lauf neuer Versuch.")
+    raise KitFehler(t("Aus deinen eigenen Quellen ließ sich gerade kein Reel schreiben. Beim nächsten Lauf neuer Versuch.",
+                      "No Reel could be written from your own sources right now. The next run tries again."))
 
 
 def neue_geschichte(g, verlauf, http=HTTP, chat=None, zufall=random):
@@ -752,15 +945,18 @@ def neue_geschichte(g, verlauf, http=HTTP, chat=None, zufall=random):
 def _fiktion(g, verlauf, chat=None, zufall=random):
     bisher = [m.removeprefix("fiktion:") for m in verlauf.get("wiki_benutzt", []) if m.startswith("fiktion:")]
     motiv = zufall.choice(g["suchbegriffe"] + g["suchbegriffe_englisch"] or [g["thema"]])
-    auftrag = f"Schreibe eine neue, frei erfundene Geschichte. Anregung: {motiv}."
+    auftrag = t(f"Schreibe eine neue, frei erfundene Geschichte. Anregung: {motiv}.",
+                f"Write a new, completely fictional story. Inspiration: {motiv}.")
     if bisher:
-        auftrag += " Diese Geschichten gab es schon, schreibe etwas deutlich anderes: " + "; ".join(bisher[-40:])
+        auftrag += t(" Diese Geschichten gab es schon, schreibe etwas deutlich anderes: ",
+                     " These stories were already used, write something clearly different: ") + "; ".join(bisher[-40:])
     skript, grund = skript_schreiben(g, "", auftrag, chat, quelle="fiktion")
     if not skript:
-        raise KitFehler(f"Die KI konnte keine Geschichte schreiben ({grund}). Beim nächsten Lauf neuer Versuch.")
+        raise KitFehler(t(f"Die KI konnte keine Geschichte schreiben ({grund}). Beim nächsten Lauf neuer Versuch.",
+                          f"The AI could not write a story ({grund}). The next run tries again."))
     titel = str(skript.get("titel") or skript["hook"]["text"]).replace("*", "").strip()[:80]
     skript.update(quelle_art="fiktion", quelle="", titel=titel, merken=[f"fiktion:{titel}"])
-    print(f"+ {titel}: fiktive Geschichte geschrieben")
+    print(t(f"+ {titel}: fiktive Geschichte geschrieben", f"+ {titel}: fictional story written"))
     return skript
 
 
@@ -788,22 +984,26 @@ def eigene_texte_laden(pfad=EIGENE_TEXTE):
 def _eigener_text(g, verlauf, chat=None):
     texte = eigene_texte_laden()
     if not texte:
-        raise KitFehler("quelle ist \"eigene_texte\", aber in inhalte/geschichten.txt steht noch kein Text. "
-                        "Schreib dort deine Geschichten hinein (getrennt durch eine Zeile mit ---).")
+        raise KitFehler(t("quelle ist \"eigene_texte\", aber in inhalte/geschichten.txt steht noch kein Text. "
+                          "Schreib dort deine Geschichten hinein (getrennt durch eine Zeile mit ---).",
+                          "source is \"own_texts\", but content/stories.txt has no text yet. "
+                          "Write your stories there (separated by a line with ---)."))
     benutzt = set(verlauf.get("wiki_benutzt", [])) | set(verlauf.get("wiki_abgelehnt", []))
     offen = [t for t in texte if t[0] not in benutzt]
     if not offen:
-        raise KitFehler("Alle Texte aus inhalte/geschichten.txt wurden schon gepostet. Füge neue hinzu.")
+        raise KitFehler(t("Alle Texte aus inhalte/geschichten.txt wurden schon gepostet. Füge neue hinzu.",
+                          "All texts from content/stories.txt have been posted already. Add new ones."))
     for tid, titel, text in offen[:MAX_ARTIKEL_PRO_LAUF]:
         skript, grund = skript_schreiben(g, titel, text, chat, quelle="eigene_texte")
         if skript:
             skript.update(quelle_art="eigene_texte", quelle="", titel=titel, merken=[tid])
-            print(f"+ {titel}: Skript geschrieben")
+            print(f"+ {titel}: " + GESCHRIEBEN)
             return skript
         print(f"- {titel}: {grund}")
-        if grund.startswith("passt nicht"):
+        if grund.startswith(PASST_NICHT):
             verlauf["wiki_abgelehnt"] = (verlauf.get("wiki_abgelehnt", []) + [tid])[-500:]
-    raise KitFehler("Aus deinen Texten ließ sich gerade kein Skript schreiben. Beim nächsten Lauf neuer Versuch.")
+    raise KitFehler(t("Aus deinen Texten ließ sich gerade kein Skript schreiben. Beim nächsten Lauf neuer Versuch.",
+                      "No script could be written from your texts right now. The next run tries again."))
 
 
 def _wikipedia(g, verlauf, http=HTTP, chat=None, zufall=random):
@@ -813,7 +1013,7 @@ def _wikipedia(g, verlauf, http=HTTP, chat=None, zufall=random):
     versucht = []
 
     def vorschlaege():
-        bisher = [b for b in benutzt if ":" not in b or b.startswith("en:")][-60:]
+        bisher = [b for b in benutzt if ":" not in b or b.startswith(("en:", "de:"))][-60:]
         return [str(i["titel"]).strip() for i in ideen(g, "wikipedia", bisher, chat, n=10, zufall=zufall)]
 
     for schluessel in kandidaten(g, benutzt, http, zufall, vorschlaege):
@@ -823,11 +1023,11 @@ def _wikipedia(g, verlauf, http=HTTP, chat=None, zufall=random):
             continue
         versucht.append(schluessel)
         a = artikel(schluessel, http)
-        if not a and _sprache(schluessel)[0] == "de":  # kein exakter Titel (z.B. KI-Vorschlag): suchen
-            treffer = suchen(schluessel, "de", http, random.Random(0))[:1]
+        if not a and _sprache(schluessel)[0] == WIKI:  # kein exakter Titel (z.B. KI-Vorschlag): suchen
+            treffer = suchen(schluessel, WIKI, http, random.Random(0))[:1]
             a = artikel(treffer[0], http) if treffer and treffer[0] not in benutzt else None
         if not a or len(a[2]) < MIN_ZEICHEN:
-            print(f"- {schluessel}: übersprungen (zu kurz)")
+            print(t(f"- {schluessel}: übersprungen (zu kurz)", f"- {schluessel}: skipped (too short)"))
             continue
         echt, titel, text, url, andere = a
         if andere & benutzt or echt in benutzt:
@@ -839,8 +1039,11 @@ def _wikipedia(g, verlauf, http=HTTP, chat=None, zufall=random):
             verlauf["wiki_abgelehnt"] = (verlauf.get("wiki_abgelehnt", []) + [echt])[-500:]
             continue
         skript.update(quelle_art="wikipedia", quelle=url, titel=titel, merken=sorted({schluessel, echt} | andere))
-        print(f"+ {titel}: Skript geschrieben")
+        print(f"+ {titel}: " + GESCHRIEBEN)
         return skript
-    raise KitFehler("Keine passende Wikipedia-Geschichte gefunden. Beim nächsten Lauf wird es erneut versucht. "
-                    "Passiert das öfter: in einstellungen.yml unter geschichten → startartikel konkrete Artikel "
-                    "eintragen oder eine andere Quelle wählen (z.B. \"wissen\" oder \"nacherzaehlung\").")
+    raise KitFehler(t("Keine passende Wikipedia-Geschichte gefunden. Beim nächsten Lauf wird es erneut versucht. "
+                      "Passiert das öfter: in einstellungen.yml unter geschichten → startartikel konkrete Artikel "
+                      "eintragen oder eine andere Quelle wählen (z.B. \"wissen\" oder \"nacherzaehlung\").",
+                      "No fitting Wikipedia story found. The next run tries again. If this happens often: enter "
+                      "specific articles under stories → start_articles in einstellungen.yml or choose another "
+                      "source (e.g. \"knowledge\" or \"retelling\")."))

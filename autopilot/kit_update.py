@@ -12,28 +12,32 @@ import tempfile
 import zipfile
 
 from . import VERSION
-from .einstellungen import ROOT, KitFehler
+from .einstellungen import DATEN, ROOT, SCHRIFTEN, VERLAUF, KitFehler
+from .sprache import ordner as _ordner
+from .sprache import t
 
+HILFE = _ordner("hilfe", "help")
 # Programmteile, die bei einem Update komplett ersetzt werden
-ORDNER = ("autopilot", "schriften", "hilfe")
+ORDNER = ("autopilot", os.path.basename(SCHRIFTEN), HILFE)
 # Ordner mit Programm- UND Nutzerdaten (z.B. daten/verlauf.json): neue Dateien kommen dazu, nichts wird gelöscht
-ERGAENZEN = ("daten",)
-NIE_UEBERSCHREIBEN = ("daten/verlauf.json",)
-DATEIEN = ("requirements.txt", "pyproject.toml", "README.md", "LIZENZ.md", ".gitignore")
-# Nur diese Erklärdateien werden in deinen Ordnern aktualisiert, nie deine eigenen Dateien
-ERKLAERUNGEN = ("musik/LIESMICH.txt", "musik/duester/LIESMICH.txt", "musik/ruhig/LIESMICH.txt",
-                "musik/neutral/LIESMICH.txt", "medien/LIESMICH.txt", "hintergruende/LIESMICH.txt",
-                "quellen/LIESMICH.txt")
+ERGAENZEN = (os.path.basename(DATEN),)
+NIE_UEBERSCHREIBEN = (os.path.relpath(VERLAUF, ROOT).replace(os.sep, "/"),)
+DATEIEN = ("requirements.txt", "pyproject.toml", "README.md", "LIZENZ.md", "LICENSE.md", ".gitignore")
+# Nur Erklärdateien werden in deinen Ordnern aktualisiert, nie deine eigenen Dateien
+ERKLAER_NAMEN = ("LIESMICH.txt", "README.txt")
 WORKFLOW = os.path.join(".github", "workflows", "autopilot.yml")
 
 
 def _zip_finden(root):
     zips = sorted(f for f in os.listdir(root) if f.lower().endswith(".zip"))
     if not zips:
-        raise KitFehler("Keine Kit-ZIP im Repository gefunden. Lade die neue ZIP hoch (Code → Add file → "
-                        "Upload files, nicht entpacken) und starte die Aktion kit-update erneut.")
+        raise KitFehler(t("Keine Kit-ZIP im Repository gefunden. Lade die neue ZIP hoch (Code → Add file → "
+                          "Upload files, nicht entpacken) und starte die Aktion kit-update erneut.",
+                          "No kit ZIP found in the repository. Upload the new ZIP (Code → Add file → "
+                          "Upload files, do not unzip) and run the action kit-update again."))
     if len(zips) > 1:
-        raise KitFehler(f"Mehrere ZIP-Dateien im Repository ({', '.join(zips)}). Bitte nur die neue behalten.")
+        raise KitFehler(t(f"Mehrere ZIP-Dateien im Repository ({', '.join(zips)}). Bitte nur die neue behalten.",
+                          f"Several ZIP files in the repository ({', '.join(zips)}). Please keep only the new one."))
     return zips[0]
 
 
@@ -62,12 +66,17 @@ def aktualisieren(root=ROOT, git=None):
         with zipfile.ZipFile(os.path.join(root, name)) as z:
             z.extractall(tmp)
     except zipfile.BadZipFile as exc:
-        raise KitFehler(f"{name} ist keine gültige ZIP-Datei. Bitte neu herunterladen und hochladen.") from exc
+        raise KitFehler(t(f"{name} ist keine gültige ZIP-Datei. Bitte neu herunterladen und hochladen.",
+                          f"{name} is not a valid ZIP file. Please download and upload it again.")) from exc
     quelle = next((d for d, _, dateien in os.walk(tmp) if "__main__.py" in dateien and d.endswith("autopilot")), None)
     if not quelle:
-        raise KitFehler(f"{name} enthält kein Insta-Autopilot-Kit.")
+        raise KitFehler(t(f"{name} enthält kein Insta-Autopilot-Kit.", f"{name} does not contain an autopilot kit."))
     quelle = os.path.dirname(quelle)
     neu = _neue_version(quelle)
+    erklaerungen = sorted(
+        os.path.relpath(os.path.join(d, f), quelle).replace(os.sep, "/")
+        for d, _, dateien in os.walk(quelle) for f in dateien
+        if f in ERKLAER_NAMEN and os.path.relpath(d, quelle).split(os.sep)[0] not in ORDNER + (".",))
 
     for ordner in ORDNER:
         if os.path.isdir(os.path.join(quelle, ordner)):
@@ -81,14 +90,15 @@ def aktualisieren(root=ROOT, git=None):
                     continue
                 os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
                 shutil.copy2(os.path.join(pfad, d), os.path.join(root, rel))
-    for datei in DATEIEN + ERKLAERUNGEN:
+    for datei in DATEIEN + tuple(erklaerungen):
         if os.path.exists(os.path.join(quelle, datei)):
             os.makedirs(os.path.dirname(os.path.join(root, datei)) or root, exist_ok=True)
             shutil.copy2(os.path.join(quelle, datei), os.path.join(root, datei))
     # Neue Vorlage zum Nachschlagen. Deine einstellungen.yml bleibt, neue Optionen haben Standardwerte.
-    if os.path.exists(os.path.join(quelle, "einstellungen.yml")):
-        os.makedirs(os.path.join(root, "hilfe"), exist_ok=True)
-        shutil.copy2(os.path.join(quelle, "einstellungen.yml"), os.path.join(root, "hilfe", "einstellungen-vorlage.yml"))
+    for name_neu, vorlage in (("einstellungen.yml", "einstellungen-vorlage.yml"), ("settings.yml", "settings-template.yml")):
+        if os.path.exists(os.path.join(quelle, name_neu)):
+            os.makedirs(os.path.join(root, HILFE), exist_ok=True)
+            shutil.copy2(os.path.join(quelle, name_neu), os.path.join(root, HILFE, vorlage))
 
     neuer_workflow = os.path.join(quelle, WORKFLOW)
     workflow_neu = os.path.exists(neuer_workflow) and not (
@@ -101,9 +111,9 @@ def aktualisieren(root=ROOT, git=None):
         os.remove(os.path.join(root, name))
     git("add", "-A", *[o for o in ORDNER + ERGAENZEN + DATEIEN if os.path.exists(os.path.join(root, o))
                          or _war_im_repo(git, o)])
-    for d in ERKLAERUNGEN:
+    for d in erklaerungen:
         if os.path.exists(os.path.join(root, d)):
             git("add", d)
     git("-c", "user.name=autopilot", "-c", "user.email=autopilot@users.noreply.github.com",
-        "commit", "-qm", f"Kit aktualisiert: {VERSION} → {neu}")
+        "commit", "-qm", t(f"Kit aktualisiert: {VERSION} → {neu}", f"Kit updated: {VERSION} → {neu}"))
     return VERSION, neu, workflow_neu
