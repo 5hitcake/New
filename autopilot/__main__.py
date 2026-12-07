@@ -17,9 +17,16 @@ import time
 from datetime import datetime
 
 from . import design, inhalte, instagram, profil, reel, reels, sprueche
-from .einstellungen import AUSGABE, ROOT, VERLAUF, KitFehler, laden
+from .einstellungen import AUSGABE, MEDIEN, ROOT, VERLAUF, KitFehler, laden
+from .sprache import EN, t
 
-AKTIONEN = ("automatisch", "setup-pruefen", "vorschau", "stimmproben", "bildstile", "kit-update", "jetzt-posten", "jetzt-story-posten", "token-erneuern")
+AKTIONEN = ("automatisch", "setup-pruefen", "vorschau", "stimmproben", "bildstile", "kit-update", "jetzt-posten",
+            "jetzt-story-posten", "token-erneuern")
+# Englische Namen der Aktionen (Auswahl im GitHub-Workflow des englischen Kits)
+AKTIONEN_EN = {"automatic": "automatisch", "check-setup": "setup-pruefen", "preview": "vorschau",
+               "voice-samples": "stimmproben", "image-styles": "bildstile", "post-now": "jetzt-posten",
+               "post-story-now": "jetzt-story-posten", "renew-token": "token-erneuern"}
+TYP_NAME = {"bild": t("Bild", "Image"), "reel": "Reel", "story": "Story"}
 
 
 def _zusammenfassung(text):
@@ -37,7 +44,8 @@ def _maskieren(wert):
 def _token():
     token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
     if not token:
-        raise KitFehler("Das GitHub-Secret IG_ACCESS_TOKEN fehlt. Siehe Anleitung, Instagram-Zugang.")
+        raise KitFehler(t("Das GitHub-Secret IG_ACCESS_TOKEN fehlt. Siehe Anleitung, Instagram-Zugang.",
+                          "The GitHub secret IG_ACCESS_TOKEN is missing. See the guide, Instagram access."))
     _maskieren(token)
     return token
 
@@ -58,7 +66,7 @@ def _schreiben(post):
     os.makedirs(AUSGABE, exist_ok=True)
     with open(os.path.join(AUSGABE, f"{post['typ']}.json"), "w", encoding="utf-8") as f:
         json.dump(post, f, ensure_ascii=False, indent=2)
-    print(f"Erstellt: {post['datei']}  ({post['text'][:60]})")
+    print(t("Erstellt: ", "Created: ") + f"{post['datei']}  ({post['text'][:60]})")
     return post
 
 
@@ -92,7 +100,8 @@ def _hintergrund_fuer(cfg, verlauf, eintrag, stempel, hoch=False):
             datei = os.path.join(AUSGABE, f"hg_{stempel}{'_hoch' if hoch else ''}.png")
             bild.save(datei)
             return "datei:" + _rel(datei)
-        print("Hinweis: KI-Bild nicht verfügbar, nehme Farbverlauf.")
+        print(t("Hinweis: KI-Bild nicht verfügbar, nehme Farbverlauf.",
+                "Note: AI image not available, using a colour gradient."))
     if stil == "eigene_fotos":
         fotos = [f for f in reels.eigene_medien_liste() if f.lower().endswith(design.BILDENDUNGEN + (".heic", ".heif"))]
         if fotos:
@@ -100,8 +109,9 @@ def _hintergrund_fuer(cfg, verlauf, eintrag, stempel, hoch=False):
             frei = [f for f in fotos if f not in zuletzt] or fotos
             wahl = random.choice(frei)
             verlauf["fotos_benutzt"] = (zuletzt + [wahl])[-max(1, len(fotos) - 1):]
-            return "datei:medien/" + wahl
-        print("Hinweis: keine Fotos im Ordner medien, nehme Farbverlauf.")
+            return "datei:" + _rel(os.path.join(MEDIEN, wahl))
+        print(t("Hinweis: keine Fotos im Ordner medien, nehme Farbverlauf.",
+                "Note: no photos in the media folder, using a colour gradient."))
     return design.hintergrund_waehlen(cfg, verlauf)
 
 
@@ -149,7 +159,8 @@ def erstellen(cfg, typ, verlauf=None, eintraege=None, sprecher_fabrik=None):
     if typ == "story" and haupt_heute(cfg, _jetzt(cfg)) == "reel" and art != "zitate":
         reel_post = _lesen("reel")
         if not reel_post or not reel_post.get("titelbild"):
-            raise KitFehler("Die Story zeigt das Titelbild des Reels. Es gibt heute noch kein Reel.")
+            raise KitFehler(t("Die Story zeigt das Titelbild des Reels. Es gibt heute noch kein Reel.",
+                              "The story shows the Reel's cover image. There is no Reel yet today."))
         datei = os.path.join(AUSGABE, f"story_{stempel}.jpg")
         shutil.copy(os.path.join(ROOT, reel_post["titelbild"]), datei)
         return _schreiben({"typ": "story", "datei": _rel(datei), "caption": "", "text": reel_post["text"],
@@ -195,7 +206,7 @@ def erstellen(cfg, typ, verlauf=None, eintraege=None, sprecher_fabrik=None):
         else:
             name = sprecher.sprecher_waehlen(g["sprecher"], klang)
             stimme = fabrik(g["sprechtempo"], klang, name)
-            print(f"Sprecher: {name}, Klang „{klang}“")
+            print(t(f"Sprecher: {name}, Klang „{klang}“", f"Voice: {name}, sound \"{klang}\""))
         datei = os.path.join(AUSGABE, f"reel_{stempel}.mp4")
         dauer, titel, quellen = reels.geschichten_reel(cfg, skript, datei, musik, stimme)
         return _schreiben({"typ": "reel", "datei": _rel(datei), "titelbild": _rel(titel),
@@ -206,7 +217,8 @@ def erstellen(cfg, typ, verlauf=None, eintraege=None, sprecher_fabrik=None):
     # eigene_medien
     dateien = reels.medien_waehlen(cfg, verlauf)
     if not dateien:
-        raise KitFehler("Im Ordner medien liegen noch keine Fotos oder Videos. Lade welche hoch (Anleitung).")
+        raise KitFehler(t("Im Ordner medien liegen noch keine Fotos oder Videos. Lade welche hoch (Anleitung).",
+                          "The media folder has no photos or videos yet. Upload some (see the guide)."))
     eintrag = None
     if cfg["eigene_medien"]["text_einblenden"]:
         eintrag = sprueche.naechster_spruch(cfg, verlauf, "reel", eintraege)
@@ -224,7 +236,7 @@ def erstellen(cfg, typ, verlauf=None, eintraege=None, sprecher_fabrik=None):
 def posten(cfg, typ):
     post = _lesen(typ)
     if not post:
-        raise KitFehler(f"Für {typ} wurde nichts erzeugt.")
+        raise KitFehler(t(f"Für {typ} wurde nichts erzeugt.", f"Nothing was created for {typ}."))
     token = _token()
     uid = instagram.konto_pruefen(token, cfg["instagram_name"], cfg["instagram_konto_id"])
     media_id = instagram.veroeffentlichen(token, uid, post)
@@ -252,8 +264,8 @@ def posten(cfg, typ):
     if post.get("hintergrund"):
         verlauf["hintergruende"] = (verlauf.get("hintergruende", []) + [post["hintergrund"]])[-design.MERKEN:]
     inhalte.verlauf_speichern(verlauf)
-    print(f"✅ {typ} veröffentlicht (Instagram-ID {media_id})")
-    _zusammenfassung(f"✅ **{typ}** veröffentlicht: {post['text'][:120]}")
+    print(t(f"✅ {typ} veröffentlicht (Instagram-ID {media_id})", f"✅ {typ} published (Instagram ID {media_id})"))
+    _zusammenfassung(f"✅ **{TYP_NAME.get(typ, typ)}** " + t("veröffentlicht: ", "published: ") + post["text"][:120])
 
 
 # ---------------------------------------------------------------- token
@@ -261,8 +273,10 @@ def posten(cfg, typ):
 def token_erneuern(cfg):
     token = _token()
     if instagram.ist_systemnutzer_token(token):
-        print("Der Token ist ein Systemnutzer-Token und läuft nie ab. Nichts zu tun.")
-        _zusammenfassung("🔑 Systemnutzer-Token: läuft nie ab, keine Verlängerung nötig.")
+        print(t("Der Token ist ein Systemnutzer-Token und läuft nie ab. Nichts zu tun.",
+                "The token is a system user token and never expires. Nothing to do."))
+        _zusammenfassung(t("🔑 Systemnutzer-Token: läuft nie ab, keine Verlängerung nötig.",
+                           "🔑 System user token: never expires, no renewal needed."))
         return
     neu, tage = instagram.token_erneuern(token)
     _maskieren(neu)
@@ -271,8 +285,8 @@ def token_erneuern(cfg):
     verlauf = inhalte.verlauf_laden()
     verlauf["token_erneuert"] = _jetzt(cfg).date().isoformat()
     inhalte.verlauf_speichern(verlauf)
-    print(f"✅ Token verlängert, gültig noch {tage} Tage.")
-    _zusammenfassung(f"🔑 Token verlängert, gültig noch {tage} Tage.")
+    print(t(f"✅ Token verlängert, gültig noch {tage} Tage.", f"✅ Token renewed, valid for {tage} more days."))
+    _zusammenfassung(t(f"🔑 Token verlängert, gültig noch {tage} Tage.", f"🔑 Token renewed, valid for {tage} more days."))
 
 
 # ---------------------------------------------------------------- pruefen
@@ -289,17 +303,19 @@ def _cloudflare_ok():
                 "https://api.cloudflare.com/client/v4/user/tokens/verify"):
         try:
             if instagram.SITZUNG.get(url, headers=kopf, timeout=30).ok:
-                return True, "Cloudflare-Zugang gültig"
+                return True, t("Cloudflare-Zugang gültig", "Cloudflare access valid")
         except Exception:  # noqa: BLE001, S112 - nächste Prüfadresse versuchen
             continue
-    return False, "Cloudflare lehnt den API-Token ab. Account-ID und Token prüfen (Anleitung: Cloudflare)"
+    return False, t("Cloudflare lehnt den API-Token ab. Account-ID und Token prüfen (Anleitung: Cloudflare)",
+                    "Cloudflare rejects the API token. Check the account ID and token (guide: Cloudflare)")
 
 
-NAMEN = {"zitate": "Text-Reels", "geschichten": "Sprecher-Reels", "eigene_medien": "Reels aus eigenen Medien"}
+NAMEN = {"zitate": t("Text-Reels", "text Reels"), "geschichten": t("Sprecher-Reels", "voiced Reels"),
+         "eigene_medien": t("Reels aus eigenen Medien", "Reels from your own media")}
 
 
 def pruefen():
-    zeilen, fehler = ["## Einrichtung prüfen", ""], 0
+    zeilen, fehler = [t("## Einrichtung prüfen", "## Setup check"), ""], 0
 
     def ok(text):
         zeilen.append(f"- ✅ {text}")
@@ -311,8 +327,10 @@ def pruefen():
 
     try:
         cfg = laden()
-        formate = [n for t, n in (("bild", "Bild-Posts"), ("reel", NAMEN[cfg["inhaltsart"]])) if cfg["plan"][t]["aktiv"]]
-        ok(f"einstellungen.yml in Ordnung: @{cfg['instagram_name']}, {' + '.join(formate) or 'nichts geplant'}")
+        formate = [n for typ, n in (("bild", t("Bild-Posts", "image posts")), ("reel", NAMEN[cfg["inhaltsart"]]))
+                   if cfg["plan"][typ]["aktiv"]]
+        ok(t("einstellungen.yml in Ordnung: ", "einstellungen.yml is fine: ") + f"@{cfg['instagram_name']}, "
+           + (" + ".join(formate) or t("nichts geplant", "nothing scheduled")))
     except KitFehler as exc:
         schlecht(str(exc))
         cfg = None
@@ -333,63 +351,86 @@ def pruefen():
                                          or (art == "eigene_medien" and cfg["eigene_medien"]["text_einblenden"]))
     braucht_cf = False
     if braucht_text and cfg["texte"]["quelle"] in ("ki", "zitate", "fakten"):
-        ok("Texte: die KI schreibt jeden Tag neue, passend zu deiner Beschreibung" if cfg["texte"]["quelle"] == "ki"
-           else "Texte: echte Zitate mit Quelle, geprüft (Lutherbibel 1912, Wikiquote)" if cfg["texte"]["quelle"] == "zitate"
-           else "Texte: Fakten aus Wikipedia, mit Faktencheck und Quelle im Bild")
+        from .bibel import UEBERSETZUNG_LANG
+
+        ok(t("Texte: die KI schreibt jeden Tag neue, passend zu deiner Beschreibung",
+             "Texts: the AI writes new ones every day, matching your description") if cfg["texte"]["quelle"] == "ki"
+           else t(f"Texte: echte Zitate mit Quelle, geprüft ({UEBERSETZUNG_LANG}, Wikiquote)",
+                  f"Texts: real quotes with source, checked ({UEBERSETZUNG_LANG}, Wikiquote)")
+           if cfg["texte"]["quelle"] == "zitate"
+           else t("Texte: Fakten aus Wikipedia, mit Faktencheck und Quelle im Bild",
+                  "Texts: facts from Wikipedia, fact-checked, with the source in the image"))
         braucht_cf = True
     elif braucht_text:
         try:
-            ok(f"posts.csv: {len(inhalte.posts_laden())} Sprüche gefunden")
+            ok(f"posts.csv: {len(inhalte.posts_laden())} " + t("Sprüche gefunden", "texts found"))
         except KitFehler as exc:
             schlecht(str(exc))
     if cfg and cfg["bildpost"].startswith("ki") and cfg["plan"]["bild"]["aktiv"]:
         braucht_cf = True
     if art == "zitate":
         fotos = design.eigene_hintergruende()
-        ok(f"Hintergründe: {len(fotos)} eigene Fotos" if fotos else "Hintergründe: Farbverläufe (keine eigenen Fotos)")
+        ok(t(f"Hintergründe: {len(fotos)} eigene Fotos", f"Backgrounds: {len(fotos)} of your own photos") if fotos
+           else t("Hintergründe: Farbverläufe (keine eigenen Fotos)", "Backgrounds: colour gradients (no own photos)"))
     if art == "geschichten":
         from . import geschichten
         quelle = cfg["geschichten"]["quelle"]
         if quelle == "eigene_texte":
             n = len(geschichten.eigene_texte_laden())
-            (ok if n else schlecht)(f"inhalte/geschichten.txt: {n} eigene Texte" if n else
-                                    "inhalte/geschichten.txt enthält noch keinen Text")
+            datei = _rel(geschichten.EIGENE_TEXTE)
+            (ok if n else schlecht)(t(f"{datei}: {n} eigene Texte", f"{datei}: {n} of your own texts") if n else
+                                    t(f"{datei} enthält noch keinen Text", f"{datei} has no text yet"))
         elif quelle != "eigene_quellen":
-            ok({"wissen": "Quelle: Wissen und Tipps zu deinem Thema",
-                "wikipedia": "Quelle: Wikipedia (wahre Geschichten mit Quellenangabe)",
-                "nacherzaehlung": "Quelle: bekannte Erzählungen, nacherzählt (Bibel im Wortlaut der Lutherbibel 1912)",
-                "fiktion": "Quelle: Fiktion (frei erfundene Geschichten, in der Caption gekennzeichnet)"}[quelle])
+            from .bibel import UEBERSETZUNG_LANG
+
+            ok({"wissen": t("Quelle: Wissen und Tipps zu deinem Thema", "Source: knowledge and tips on your topic"),
+                "wikipedia": t("Quelle: Wikipedia (wahre Geschichten mit Quellenangabe)",
+                               "Source: Wikipedia (true stories with source)"),
+                "nacherzaehlung": t(f"Quelle: bekannte Erzählungen, nacherzählt (Bibel im Wortlaut der {UEBERSETZUNG_LANG})",
+                                    f"Source: well-known stories, retold (Bible wording from the {UEBERSETZUNG_LANG})"),
+                "fiktion": t("Quelle: Fiktion (frei erfundene Geschichten, in der Caption gekennzeichnet)",
+                             "Source: fiction (made-up stories, labelled in the caption)")}[quelle])
         braucht_cf = True
         if cfg["geschichten"]["bilder"] != "ki":
             n = len(reels.eigene_fotos())
-            (ok if n else schlecht)(f"Reel-Bilder: {n} eigene Fotos im Ordner medien" if n else
-                                    "geschichten → bilder will eigene Fotos, aber der Ordner medien ist leer")
+            (ok if n else schlecht)(t(f"Reel-Bilder: {n} eigene Fotos im Ordner medien",
+                                      f"Reel images: {n} of your own photos in the media folder") if n else
+                                    t("geschichten → bilder will eigene Fotos, aber der Ordner medien ist leer",
+                                      "stories → images wants your own photos, but the media folder is empty"))
         if cfg["geschichten"]["text_ki"] == "claude":
             if os.environ.get("ANTHROPIC_API_KEY", "").strip():
-                ok("Claude-API-Schlüssel hinterlegt (kostenpflichtige Option)")
+                ok(t("Claude-API-Schlüssel hinterlegt (kostenpflichtige Option)",
+                     "Claude API key present (paid option)"))
             else:
-                schlecht("text_ki ist \"claude\", aber das Secret ANTHROPIC_API_KEY fehlt")
+                schlecht(t("text_ki ist \"claude\", aber das Secret ANTHROPIC_API_KEY fehlt",
+                           "text_ai is \"claude\", but the secret ANTHROPIC_API_KEY is missing"))
     if cfg and (cfg["texte"]["quelle"] == "eigene_quellen" or
                 (art == "geschichten" and cfg["geschichten"]["quelle"] == "eigene_quellen")):
         from . import eigene_quellen
 
         d, links = eigene_quellen.dateien(), eigene_quellen.links()
         if d or links:
-            ok(f"Eigene Quellen: {len(d)} Dateien und {len(links)} Webseiten im Ordner quellen")
+            ok(t(f"Eigene Quellen: {len(d)} Dateien und {len(links)} Webseiten im Ordner quellen",
+                 f"Own sources: {len(d)} files and {len(links)} websites in the sources folder"))
         else:
-            schlecht("Eigene Quellen gewählt, aber im Ordner quellen liegt noch nichts (PDFs, Textdateien "
-                     "oder Webseiten in quellen/links.txt)")
+            schlecht(t("Eigene Quellen gewählt, aber im Ordner quellen liegt noch nichts (PDFs, Textdateien "
+                       "oder Webseiten in quellen/links.txt)",
+                       "Own sources selected, but the sources folder is still empty (PDFs, text files "
+                       "or websites in sources/links.txt)"))
     if braucht_cf:
         erfolg, text = _cloudflare_ok()
         (ok if erfolg else schlecht)(text)
     if art == "eigene_medien":
         anzahl, n = len(reels.eigene_medien_liste()), cfg["eigene_medien"]["pro_reel"]
         if anzahl == 0:
-            schlecht("Der Ordner medien ist leer. Lade Fotos oder Videos hoch")
+            schlecht(t("Der Ordner medien ist leer. Lade Fotos oder Videos hoch",
+                       "The media folder is empty. Upload photos or videos"))
         else:
-            ok(f"{anzahl} Fotos/Videos im Ordner medien (reicht für {max(1, anzahl // n)} Reels ohne Wiederholung)")
+            ok(t(f"{anzahl} Fotos/Videos im Ordner medien (reicht für {max(1, anzahl // n)} Reels ohne Wiederholung)",
+                 f"{anzahl} photos/videos in the media folder (enough for {max(1, anzahl // n)} Reels without repeats)"))
     if cfg:
-        ok("Musik für Reels gefunden" if reel.musik_waehlen() else "Keine Musik im Ordner musik: Reels ohne Musik")
+        ok(t("Musik für Reels gefunden", "Music for Reels found") if reel.musik_waehlen()
+           else t("Keine Musik im Ordner musik: Reels ohne Musik", "No music in the music folder: Reels without music"))
 
     repo = os.environ.get("GITHUB_REPOSITORY")
     if repo:
@@ -397,47 +438,61 @@ def pruefen():
             antwort = instagram.SITZUNG.get(f"https://api.github.com/repos/{repo}", timeout=30,
                                             headers={"Authorization": f"Bearer {os.environ.get('GITHUB_TOKEN', '')}"})
             if antwort.ok and antwort.json().get("private"):
-                schlecht("Das Repository ist privat. Settings → General → ganz unten 'Change visibility' → Public")
+                schlecht(t("Das Repository ist privat. Settings → General → ganz unten 'Change visibility' → Public",
+                           "The repository is private. Settings → General → at the very bottom 'Change visibility' "
+                           "→ Public"))
             elif antwort.ok:
-                ok("Repository ist öffentlich")
+                ok(t("Repository ist öffentlich", "Repository is public"))
         except Exception as exc:  # noqa: BLE001
-            print(f"Hinweis: Sichtbarkeit nicht prüfbar ({type(exc).__name__})")
+            print(t(f"Hinweis: Sichtbarkeit nicht prüfbar ({type(exc).__name__})",
+                    f"Note: visibility could not be checked ({type(exc).__name__})"))
 
     token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
     if not token:
-        schlecht("Secret IG_ACCESS_TOKEN fehlt")
+        schlecht(t("Secret IG_ACCESS_TOKEN fehlt", "Secret IG_ACCESS_TOKEN is missing"))
     else:
         _maskieren(token)
         try:
             _, name = instagram.konto(token, cfg["instagram_konto_id"] if cfg else None)
             if cfg and name.lower() != cfg["instagram_name"].lower():
-                schlecht(f"Token gehört zu @{name}, in einstellungen.yml steht @{cfg['instagram_name']}")
+                schlecht(t(f"Token gehört zu @{name}, in einstellungen.yml steht @{cfg['instagram_name']}",
+                           f"The token belongs to @{name}, but einstellungen.yml says @{cfg['instagram_name']}"))
             else:
-                ok(f"Instagram-Token gültig für @{name}")
+                ok(t(f"Instagram-Token gültig für @{name}", f"Instagram token valid for @{name}"))
         except KitFehler as exc:
             schlecht(str(exc))
 
     if token and instagram.ist_systemnutzer_token(token):
-        ok("Systemnutzer-Token: läuft nie ab, SECRETS_WRITE_TOKEN wird nicht gebraucht")
+        ok(t("Systemnutzer-Token: läuft nie ab, SECRETS_WRITE_TOKEN wird nicht gebraucht",
+             "System user token: never expires, SECRETS_WRITE_TOKEN is not needed"))
     elif os.environ.get("GH_TOKEN"):
-        ok("SECRETS_WRITE_TOKEN hinterlegt (Token-Verlängerung läuft automatisch)")
+        ok(t("SECRETS_WRITE_TOKEN hinterlegt (Token-Verlängerung läuft automatisch)",
+             "SECRETS_WRITE_TOKEN present (token renewal runs automatically)"))
     elif token:
-        schlecht("Secret SECRETS_WRITE_TOKEN fehlt: dein Instagram-Token (IGAA…) läuft sonst nach 60 Tagen ab")
+        schlecht(t("Secret SECRETS_WRITE_TOKEN fehlt: dein Instagram-Token (IGAA…) läuft sonst nach 60 Tagen ab",
+                   "Secret SECRETS_WRITE_TOKEN is missing: otherwise your Instagram token (IGAA…) expires after "
+                   "60 days"))
 
     if cfg:
-        tage_namen = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+        tage_namen = (["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] if EN
+                      else ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"])
         for typ in ("bild", "reel"):
             p = cfg["plan"][typ]
             if p["aktiv"]:
-                tage = ", ".join(tage_namen[t] for t in p["tage"])
-                ok(f"{typ.capitalize()}: {tage} ab {p['uhrzeit'][0]:02d}:{p['uhrzeit'][1]:02d} Uhr")
+                tage = ", ".join(tage_namen[x] for x in p["tage"])
+                zeit = f"{p['uhrzeit'][0]:02d}:{p['uhrzeit'][1]:02d}"
+                ok(f"{TYP_NAME[typ]}: {tage} " + t(f"ab {zeit} Uhr", f"from {zeit}"))
         if cfg["plan"]["story"]["aktiv"]:
-            ok("Story: " + {"beidem": "zu jedem Post des Tages", "bild": "nur an Bild-Tagen",
-                             "reel": "nur an Reel-Tagen"}[cfg["plan"]["story"]["bei"]])
+            ok("Story: " + {"beidem": t("zu jedem Post des Tages", "with every post of the day"),
+                             "bild": t("nur an Bild-Tagen", "only on image days"),
+                             "reel": t("nur an Reel-Tagen", "only on Reel days")}[cfg["plan"]["story"]["bei"]])
         if not cfg["plan"]["bild"]["aktiv"] and not cfg["plan"]["reel"]["aktiv"]:
-            schlecht("Im Zeitplan ist weder Bild noch Reel aktiv: es wird nichts gepostet")
+            schlecht(t("Im Zeitplan ist weder Bild noch Reel aktiv: es wird nichts gepostet",
+                       "Neither image nor Reel is active in the schedule: nothing will be posted"))
 
-    zeilen += ["", "**Alles bereit!** 🎉" if not fehler else f"**{fehler} Punkt(e) noch offen.** Siehe ❌ oben."]
+    zeilen += ["", t("**Alles bereit!** 🎉", "**All set!** 🎉") if not fehler
+               else t(f"**{fehler} Punkt(e) noch offen.** Siehe ❌ oben.",
+                      f"**{fehler} item(s) still open.** See ❌ above.")]
     text = "\n".join(zeilen)
     print(text)
     _zusammenfassung(text)
@@ -449,22 +504,25 @@ def pruefen():
 def vorschau(cfg, sprecher_fabrik=None):
     verlauf = inhalte.verlauf_laden()  # wird NICHT gespeichert
     mit_profil(cfg, verlauf)
-    typen = [t for t in ("bild", "reel") if cfg["plan"][t]["aktiv"]] + ["story"]
-    teile = ["## Vorschau (nichts wurde gepostet)", "", "Unten unter **Artifacts** → *vorschau* herunterladen.", ""]
+    typen = [x for x in ("bild", "reel") if cfg["plan"][x]["aktiv"]] + ["story"]
+    teile = [t("## Vorschau (nichts wurde gepostet)", "## Preview (nothing was posted)"), "",
+             t("Unten unter **Artifacts** → *vorschau* herunterladen.",
+               "Download it below under **Artifacts** → *preview*."), ""]
     for typ in typen:
         post = erstellen(cfg, typ, verlauf, sprecher_fabrik=sprecher_fabrik)
         autor = (post.get("eintrag") or {}).get("autor")
-        teile.append(f"- **{typ}**: {post['text'][:240]}" + (f" — {autor}" if autor else ""))
+        teile.append(f"- **{TYP_NAME.get(typ, typ)}**: {post['text'][:240]}" + (f" — {autor}" if autor else ""))
         if post["caption"]:
             teile.append(f"  Caption: `{post['caption'][:400].replace(chr(10), ' ')}`")
         if post.get("skript"):
             sk = post["skript"]
             zeilen = [sk["hook"]["text"]] + [x["text"] for x in sk["szenen"]] + [sk["frage"]]
-            teile.append("  Skript: " + " / ".join(z.replace("*", "") for z in zeilen))
+            teile.append(t("  Skript: ", "  Script: ") + " / ".join(z.replace("*", "") for z in zeilen))
             if sk.get("quelle"):
-                teile.append(f"  Quelle: {sk['quelle']} {sk.get('quelle_projekt', '')}".rstrip())
+                teile.append(t("  Quelle: ", "  Source: ") + f"{sk['quelle']} {sk.get('quelle_projekt', '')}".rstrip())
         if "farbverlauf" in post.get("bildquellen", []):
-            teile.append("  ⚠️ Einige KI-Bilder fehlten und wurden durch Farbverläufe ersetzt.")
+            teile.append(t("  ⚠️ Einige KI-Bilder fehlten und wurden durch Farbverläufe ersetzt.",
+                           "  ⚠️ Some AI images were missing and were replaced by colour gradients."))
     _zusammenfassung("\n".join(teile))
     print("\n".join(teile))
 
@@ -480,10 +538,11 @@ def medien_bereitstellen():
     Der Branch wird jedes Mal ersetzt, damit das Repository klein bleibt."""
     repo, token = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_TOKEN")
     if not repo or not token:
-        raise KitFehler("GITHUB_REPOSITORY/GITHUB_TOKEN fehlen (läuft das außerhalb von GitHub?).")
+        raise KitFehler(t("GITHUB_REPOSITORY/GITHUB_TOKEN fehlen (läuft das außerhalb von GitHub?).",
+                          "GITHUB_REPOSITORY/GITHUB_TOKEN are missing (is this running outside GitHub?)."))
     ordner = tempfile.mkdtemp(prefix="media_")
     for datei in os.listdir(AUSGABE):
-        if datei.lower().endswith((".jpg", ".mp4")):
+        if datei.lower().endswith((".jpg", ".mp4", ".m4a")):
             shutil.copy(os.path.join(AUSGABE, datei), ordner)
     wer = ["-c", "user.name=autopilot", "-c", "user.email=autopilot@users.noreply.github.com"]
     _git("init", "-q", "-b", "media", cwd=ordner)
@@ -506,7 +565,7 @@ def verlauf_sichern():
         if _git("pull", "-q", "--rebase", check=False).returncode == 0 and _git("push", "-q", check=False).returncode == 0:
             return
         time.sleep(5)
-    print("::warning::Verlauf konnte nicht gespeichert werden.")
+    print("::warning::" + t("Verlauf konnte nicht gespeichert werden.", "The history could not be saved."))
 
 
 # ---------------------------------------------------------------- lauf
@@ -521,20 +580,29 @@ def kit_aktualisieren():
                 break
             time.sleep(5)
         else:
-            raise KitFehler("Das Update ließ sich nicht speichern (push fehlgeschlagen). Bitte kit-update erneut starten.")
-    zeilen = [f"Kit aktualisiert: Version {alt} → {neu}. Deine Einstellungen und Inhalte sind unverändert.",
-              "Neue Optionen stehen in hilfe/einstellungen-vorlage.yml (ohne Eintrag gelten Standardwerte).",
-              "Als Nächstes: Aktion setup-pruefen starten."]
+            raise KitFehler(t("Das Update ließ sich nicht speichern (push fehlgeschlagen). Bitte kit-update erneut starten.",
+                              "The update could not be saved (push failed). Please run kit-update again."))
+    from .kit_update import HILFE
+
+    zeilen = [t(f"Kit aktualisiert: Version {alt} → {neu}. Deine Einstellungen und Inhalte sind unverändert.",
+                f"Kit updated: version {alt} → {neu}. Your settings and content are unchanged."),
+              t(f"Neue Optionen stehen in {HILFE}/einstellungen-vorlage.yml (ohne Eintrag gelten Standardwerte).",
+                f"New options are listed in {HILFE}/einstellungen-vorlage.yml (without an entry, defaults apply)."),
+              t("Als Nächstes: Aktion setup-pruefen starten.", "Next: run the action check-setup.")]
     if workflow_neu:
-        zeilen.insert(1, "WICHTIG: Auch die Workflow-Datei hat sich geändert. Öffne hilfe/autopilot.yml, kopiere den "
-                         "ganzen Inhalt und ersetze damit .github/workflows/autopilot.yml (Stift → alles markieren → "
-                         "einfügen → Commit changes). Das darf GitHub aus Sicherheitsgründen nicht automatisch tun.")
+        zeilen.insert(1, t(f"WICHTIG: Auch die Workflow-Datei hat sich geändert. Öffne {HILFE}/autopilot.yml, kopiere "
+                           "den ganzen Inhalt und ersetze damit .github/workflows/autopilot.yml (Stift → alles markieren "
+                           "→ einfügen → Commit changes). Das darf GitHub aus Sicherheitsgründen nicht automatisch tun.",
+                           f"IMPORTANT: the workflow file has changed too. Open {HILFE}/autopilot.yml, copy the whole "
+                           "content and replace .github/workflows/autopilot.yml with it (pencil → select all → paste → "
+                           "Commit changes). For security reasons GitHub does not allow this automatically."))
     print("\n".join(zeilen))
     _zusammenfassung("## Kit-Update\n\n" + "\n\n".join(zeilen))
     return 0
 
 
 def lauf(aktion, bereitstellen=None):
+    aktion = AKTIONEN_EN.get(aktion, aktion)
     if aktion == "kit-update":
         return kit_aktualisieren()
     if aktion == "setup-pruefen":
@@ -552,19 +620,27 @@ def lauf(aktion, bereitstellen=None):
         try:  # Motiv passend zum eigenen Thema, sonst ein neutrales Beispiel
             cfg = mit_profil(cfg, inhalte.verlauf_laden())
         except KitFehler as exc:
-            print(f"Profil nicht verfügbar ({exc}), nehme Beispielmotiv")
+            print(t(f"Profil nicht verfügbar ({exc}), nehme Beispielmotiv",
+                    f"Profile not available ({exc}), using a sample motif"))
         motiv = cfg.get("bildmotiv") or ki_bilder.STIL_PROBE_MOTIV
         ok = ki_bilder.stilproben(AUSGABE, motiv)
         if ok and os.environ.get("GITHUB_ACTIONS"):
             (bereitstellen or medien_bereitstellen)()
             repo = os.environ.get("GITHUB_REPOSITORY", "")
-            print(f"Ansehen: https://github.com/{repo}/tree/media (Bilder antippen) oder unten bei Artifacts.")
+            print(t(f"Ansehen: https://github.com/{repo}/tree/media (Bilder antippen) oder unten bei Artifacts.",
+                    f"View: https://github.com/{repo}/tree/media (tap the images) or below under Artifacts."))
         return 0 if ok else 1
     if aktion == "stimmproben":
         from . import sprecher
 
         ok = sprecher.stimmproben(AUSGABE)
-        print(f"{len(ok)} Stimmproben fertig: unten bei Artifacts → vorschau herunterladen.")
+        print(t(f"{len(ok)} Stimmproben fertig: unten bei Artifacts → vorschau herunterladen.",
+                f"{len(ok)} voice samples ready: download them below under Artifacts → preview."))
+        if ok and os.environ.get("GITHUB_ACTIONS"):
+            (bereitstellen or medien_bereitstellen)()
+            repo = os.environ.get("GITHUB_REPOSITORY", "")
+            print(t(f"Anhören: https://github.com/{repo}/tree/media (Datei antippen, dann „View raw“).",
+                    f"Listen: https://github.com/{repo}/tree/media (tap a file, then \"View raw\")."))
         return 0 if ok else 1
 
     bereitstellen = bereitstellen or medien_bereitstellen
@@ -578,14 +654,15 @@ def lauf(aktion, bereitstellen=None):
                  and inhalte.token_faellig(verlauf, _jetzt(cfg).date()))
         inhalte.verlauf_speichern(verlauf)
     elif aktion == "jetzt-posten":
-        heute = [t for t in ("bild", "reel") if cfg["plan"][t]["aktiv"] and jetzt.weekday() in cfg["plan"][t]["tage"]]
+        heute = [x for x in ("bild", "reel") if cfg["plan"][x]["aktiv"] and jetzt.weekday() in cfg["plan"][x]["tage"]]
         typen, token = (heute or [haupt]) + (["story"] if cfg["plan"]["story"]["aktiv"] else []), False
     elif nur_story:
         typen, token = ([haupt, "story"] if haupt == "reel" and cfg["inhaltsart"] != "zitate" else ["story"]), False
     else:
         typen, token = [], aktion == "token-erneuern"
     if not typen and not token:
-        print("Gerade ist nichts dran. Der nächste Lauf prüft in einer Stunde wieder.")
+        print(t("Gerade ist nichts dran. Der nächste Lauf prüft in einer Stunde wieder.",
+                "Nothing is due right now. The next run checks again in an hour."))
         verlauf_sichern()
         return 0
 
@@ -606,7 +683,7 @@ def lauf(aktion, bereitstellen=None):
             gespeichert = inhalte.verlauf_laden()
             gespeichert.update(merken)
             inhalte.verlauf_speichern(gespeichert)
-        posten_liste = [t for t in erzeugt if not (nur_story and t == "reel" and haupt == "reel")]
+        posten_liste = [x for x in erzeugt if not (nur_story and x == "reel" and haupt == "reel")]
         if posten_liste:
             bereitstellen()
         for typ in posten_liste:
@@ -626,7 +703,7 @@ def lauf(aktion, bereitstellen=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="autopilot")
     unter = parser.add_subparsers(dest="befehl", required=True)
-    unter.add_parser("lauf").add_argument("--aktion", default="automatisch", choices=AKTIONEN)
+    unter.add_parser("lauf").add_argument("--aktion", default="automatisch", choices=AKTIONEN + tuple(AKTIONEN_EN))
     unter.add_parser("erstellen").add_argument("--typ", choices=["bild", "story", "reel"], required=True)
     unter.add_parser("pruefen")
     unter.add_parser("vorschau")
@@ -644,7 +721,7 @@ def main(argv=None):
             mit_profil(cfg, verlauf)
             erstellen(cfg, args.typ, verlauf)
     except KitFehler as exc:
-        print(f"::error::{exc}" if os.environ.get("GITHUB_ACTIONS") else f"FEHLER: {exc}")
+        print(f"::error::{exc}" if os.environ.get("GITHUB_ACTIONS") else t("FEHLER: ", "ERROR: ") + str(exc))
         _zusammenfassung(f"❌ {exc}")
         return 1
     return 0

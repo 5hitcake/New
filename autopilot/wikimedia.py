@@ -14,8 +14,9 @@ import time
 import requests
 
 from .einstellungen import KitFehler
+from .sprache import WIKI, t
 
-API = "https://de.{projekt}.org/w/api.php"
+API = "https://" + WIKI + ".{projekt}.org/w/api.php"
 NAMEN = {"wikiquote": "Wikiquote", "wikisource": "Wikisource", "wikivoyage": "Wikivoyage"}
 
 HTTP = requests.Session()
@@ -23,7 +24,13 @@ HTTP.headers["User-Agent"] = "Insta-Autopilot/2.0 (Zitate und Texte aus Wikimedi
 
 # Abschnitte auf Wikiquote, die KEINE belegten Zitate der Person enthalten
 NICHT_VON_DER_PERSON = re.compile(r"zugeschrieben|über |zitate mit bezug|über ihn|über sie|weblinks|quellen|"
-                                  r"einzelnachweise|literatur|siehe auch|anmerkung|nachweis", re.IGNORECASE)
+                                  r"einzelnachweise|literatur|siehe auch|anmerkung|nachweis|"
+                                  r"attributed|disputed|misquot|about |external links|see also|sources|references|"
+                                  r"notes|further reading|unsourced|dubious|spurious|apocryph", re.IGNORECASE)
+# Zeilen, die nur Quellenangaben sind (kein Zitat)
+QUELLENZEILE = re.compile(r"^(-|–|—)?\s*(Quelle|Original|aus:|in:|zitiert|Brief|Vers|S\. |Seite|Kapitel|"
+                          r"Source|As quoted|Quoted|Letter|Variant|Translation|p\. |pp\. |Page|Chapter|Ch\. |"
+                          r"Act |Scene|Book |Interview|Speech|Reported)", re.IGNORECASE)
 
 
 def _api(projekt, params, http=None):
@@ -40,7 +47,9 @@ def _api(projekt, params, http=None):
             continue
         resp.raise_for_status()
         return resp.json()
-    raise KitFehler(f"{NAMEN.get(projekt, projekt)} ist gerade nicht erreichbar. Beim nächsten Lauf neuer Versuch.")
+    name = NAMEN.get(projekt, projekt)
+    raise KitFehler(t(f"{name} ist gerade nicht erreichbar. Beim nächsten Lauf neuer Versuch.",
+                      f"{name} is not reachable right now. The next run tries again."))
 
 
 def seite(projekt, titel, http=None):
@@ -95,7 +104,7 @@ def belegte_zitate(autor, http=None):
             continue
         if not aktiv or not 15 <= len(z) <= 260:
             continue
-        if re.match(r"^(-|–|—)?\s*(Quelle|Original|aus:|in:|zitiert|Brief|Vers|S\. |Seite|Kapitel)", z, re.IGNORECASE):
+        if QUELLENZEILE.match(z):
             continue
         # Quellenangabe hinter dem Zitat abschneiden: „Zitat." - Werk, S. 12
         m = re.match(r'^[„"»‚]?(.+?[.!?…]?)[“"«‘]\s*(?:[-–—(\[].*)?$', z)
@@ -136,7 +145,7 @@ def zitat_pruefen(text, autor, http=None):
 def originaltext(titel, herkunft="", http=None, min_zeichen=600):
     """Sucht den Originaltext einer überlieferten Geschichte auf Wikisource.
     (Seitentitel, Text, URL) oder None."""
-    kern = re.sub(r"^(Die|Der|Das)\s+", "", titel.strip())
+    kern = re.sub(r"^(Die|Der|Das|The|A|An)\s+", "", titel.strip())
     kandidaten = [titel, kern] + suchen("wikisource", f"{kern} {herkunft}".strip(), http) + suchen(
         "wikisource", kern, http)
     gesehen = set()

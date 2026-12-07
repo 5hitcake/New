@@ -15,6 +15,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 from .einstellungen import KitFehler
+from .sprache import EN, t
 
 API_VERSION = "v25.0"  # gültig bis mindestens Juli 2028
 IG_API = f"https://graph.instagram.com/{API_VERSION}"
@@ -43,6 +44,15 @@ ERKLAERUNGEN = {
     9004: "Instagram konnte die Datei nicht abrufen. Ist das GitHub-Repository öffentlich (public)?",
     2207026: "Das Video hat ein Format, das Instagram ablehnt.",
 }
+if EN:
+    ERKLAERUNGEN = {
+        190: "The Instagram token is invalid or expired. Generate a new one in the Meta dashboard "
+             "(guide: Meta app, generate token) and replace the GitHub secret IG_ACCESS_TOKEN.",
+        10: "The app lacks the permission to post. Confirm all checkboxes when generating the token "
+            "(instagram_content_publish).",
+        9004: "Instagram could not fetch the file. Is the GitHub repository public?",
+        2207026: "The video has a format that Instagram rejects.",
+    }
 
 
 def _fehler(resp):
@@ -53,7 +63,8 @@ def _fehler(resp):
     code, sub = err.get("code"), err.get("error_subcode")
     hilfe = ERKLAERUNGEN.get(sub) or ERKLAERUNGEN.get(code) or ""
     meldung = err.get("message") or resp.text[:200]
-    return KitFehler(f"Instagram meldet einen Fehler (HTTP {resp.status_code}): {meldung}. {hilfe}".strip())
+    return KitFehler((t(f"Instagram meldet einen Fehler (HTTP {resp.status_code}): ",
+                        f"Instagram reports an error (HTTP {resp.status_code}): ") + f"{meldung}. {hilfe}").strip())
 
 
 def ist_systemnutzer_token(token):
@@ -81,10 +92,11 @@ def _konto_id_finden(token):
             if freigabe.get("scope", "").startswith("instagram"):
                 ids += [str(i) for i in freigabe.get("target_ids", []) if str(i) not in ids]
         if not ids:
-            print(f"Hinweis: debug_token ohne Instagram-Konto (Freigaben: "
-                  f"{[f.get('scope') for f in daten.get('granular_scopes', [])]})")
+            print(t("Hinweis: debug_token ohne Instagram-Konto (Freigaben: ",
+                    "Note: debug_token without Instagram account (scopes: ")
+                  + f"{[f.get('scope') for f in daten.get('granular_scopes', [])]})")
     except KitFehler as exc:
-        print(f"Hinweis: debug_token nicht möglich ({exc})")
+        print(t(f"Hinweis: debug_token nicht möglich ({exc})", f"Note: debug_token not possible ({exc})"))
     if not ids:
         try:
             for seite in _get("me/accounts", token, fields="instagram_business_account").get("data", []):
@@ -92,19 +104,22 @@ def _konto_id_finden(token):
                 if iba and str(iba) not in ids:
                     ids.append(str(iba))
         except KitFehler as exc:
-            print(f"Hinweis: me/accounts nicht möglich ({exc})")
+            print(t(f"Hinweis: me/accounts nicht möglich ({exc})", f"Note: me/accounts not possible ({exc})"))
     if len(ids) == 1:
         return ids[0]
     if not ids:
-        raise KitFehler(
+        raise KitFehler(t(
             "Die Instagram-Konto-ID ließ sich nicht automatisch ermitteln. Trage sie in einstellungen.yml bei "
             "instagram_konto_id ein: die lange Zahl (beginnt meist mit 1784) unter deinem Kontonamen im "
-            "Meta-Dashboard bei 'Zugriffstokens generieren'."
-        )
-    raise KitFehler(
+            "Meta-Dashboard bei 'Zugriffstokens generieren'.",
+            "The Instagram account ID could not be found automatically. Enter it in einstellungen.yml at "
+            "instagram_account_id: the long number (usually starting with 1784) below your account name in the "
+            "Meta dashboard under 'Generate access tokens'."))
+    raise KitFehler(t(
         f"Der Token hat Zugriff auf mehrere Instagram-Konten ({', '.join(ids)}). Trage in einstellungen.yml bei "
-        "instagram_konto_id die richtige ID ein."
-    )
+        "instagram_konto_id die richtige ID ein.",
+        f"The token has access to several Instagram accounts ({', '.join(ids)}). Enter the right ID in "
+        "einstellungen.yml at instagram_account_id."))
 
 
 def konto(token, konto_id=None):
@@ -119,17 +134,19 @@ def konto(token, konto_id=None):
 def konto_pruefen(token, erwartet, konto_id=None):
     uid, name = konto(token, konto_id)
     if name.lower() != erwartet.lower():
-        raise KitFehler(
+        raise KitFehler(t(
             f"Der Token gehört zu @{name}, in einstellungen.yml steht aber @{erwartet}. "
-            "Es wurde NICHT gepostet. Bitte instagram_name oder den Token korrigieren."
-        )
+            "Es wurde NICHT gepostet. Bitte instagram_name oder den Token korrigieren.",
+            f"The token belongs to @{name}, but einstellungen.yml says @{erwartet}. "
+            "NOTHING was posted. Please fix instagram_name or the token."))
     return uid
 
 
 def oeffentliche_url(datei, branch="media"):
     repo = os.environ.get("GITHUB_REPOSITORY")
     if not repo:
-        raise KitFehler("GITHUB_REPOSITORY fehlt (läuft das außerhalb von GitHub Actions?).")
+        raise KitFehler(t("GITHUB_REPOSITORY fehlt (läuft das außerhalb von GitHub Actions?).",
+                          "GITHUB_REPOSITORY is missing (is this running outside GitHub Actions?)."))
     return f"https://raw.githubusercontent.com/{repo}/{branch}/{os.path.basename(datei)}"
 
 
@@ -153,9 +170,11 @@ def _warten(container_id, token, schlafen=time.sleep):
         if status == "FINISHED":
             return
         if status == "ERROR":
-            raise KitFehler("Instagram konnte die Datei nicht verarbeiten (status ERROR).")
+            raise KitFehler(t("Instagram konnte die Datei nicht verarbeiten (status ERROR).",
+                              "Instagram could not process the file (status ERROR)."))
         schlafen(WARTEN_SEKUNDEN)
-    raise KitFehler("Instagram hat die Datei nicht rechtzeitig verarbeitet. Beim nächsten Lauf wird es erneut versucht.")
+    raise KitFehler(t("Instagram hat die Datei nicht rechtzeitig verarbeitet. Beim nächsten Lauf wird es erneut versucht.",
+                      "Instagram did not process the file in time. The next run tries again."))
 
 
 def veroeffentlichen(token, uid, post, schlafen=time.sleep):
@@ -190,14 +209,16 @@ def token_erneuern(token):
 def secret_speichern(name, wert, ausfuehren=subprocess.run):
     """Speichert das GitHub-Secret mit der GitHub-CLI (Wert über stdin, nie im Log)."""
     if not os.environ.get("GH_TOKEN"):
-        raise KitFehler(
+        raise KitFehler(t(
             "Das Secret SECRETS_WRITE_TOKEN fehlt, deshalb kann der verlängerte Token nicht gespeichert "
-            "werden. Anleitung Schritt 6."
-        )
+            "werden. Anleitung Schritt 6.",
+            "The secret SECRETS_WRITE_TOKEN is missing, so the renewed token cannot be saved. See the guide, "
+            "section 06."))
     befehl = ["gh", "secret", "set", name, "--repo", os.environ.get("GITHUB_REPOSITORY", "")]
     ergebnis = ausfuehren(befehl, input=wert, text=True, capture_output=True)
     if ergebnis.returncode != 0:
-        raise KitFehler(
+        raise KitFehler(t(
             "Der neue Token konnte nicht gespeichert werden. Hat SECRETS_WRITE_TOKEN die Berechtigung "
-            "'Secrets: Read and write' für genau dieses Repository?"
-        )
+            "'Secrets: Read and write' für genau dieses Repository?",
+            "The new token could not be saved. Does SECRETS_WRITE_TOKEN have the permission "
+            "'Secrets: Read and write' for exactly this repository?"))

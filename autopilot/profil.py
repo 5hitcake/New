@@ -8,6 +8,7 @@ import hashlib
 import re
 
 from .einstellungen import KitFehler
+from .sprache import EN, t
 
 SYSTEM = """Du richtest einen automatischen Instagram-Account ein. Lies die Beschreibung des Nutzers und
 leite daraus die Einstellungen ab. Alles auf Deutsch, außer bildstil, bildmotiv und suchbegriffe_englisch.
@@ -22,6 +23,22 @@ Antworte NUR mit JSON in genau diesem Format:
  "suchbegriffe_englisch": ["3 englische Wikipedia-Suchbegriffe zum Thema"]}
 
 Halte dich an das, was der Nutzer schreibt. Erfinde kein anderes Thema."""
+
+SYSTEM_EN = """You are setting up an automated Instagram account. Read the user's description and derive the
+settings from it. Everything in English.
+
+Answer ONLY with JSON in exactly this format (keep the keys as they are):
+{"thema": "one sentence on what the account is about",
+ "stil": "tone of the texts in a few words, e.g. casual and humorous, speaking to the reader as you",
+ "bildstil": "image style for AI images, e.g. cinematic photo, warm light, muted colors",
+ "bildmotiv": "typical motif matching the topic, 8 to 15 words",
+ "hashtags": ["#...", 8 fitting English hashtags, lowercase],
+ "suchbegriffe": ["5 English Wikipedia search terms for the topic"],
+ "suchbegriffe_englisch": []}
+
+Stick to what the user writes. Do not invent a different topic."""
+if EN:
+    SYSTEM = SYSTEM_EN
 
 
 def _hash(text):
@@ -45,7 +62,8 @@ def ableiten(beschreibung, text_ki="cloudflare", chat=None):
     from . import geschichten
 
     nachrichten = [{"role": "system", "content": SYSTEM},
-                   {"role": "user", "content": f"Beschreibung des Accounts:\n{beschreibung.strip()}"}]
+                   {"role": "user", "content": t("Beschreibung des Accounts:\n", "Account description:\n")
+                    + beschreibung.strip()}]
     if chat is None:
         if text_ki == "claude":
             modelle, chat = ["claude"], lambda n, _m: geschichten._claude_chat(n)
@@ -65,10 +83,10 @@ def ableiten(beschreibung, text_ki="cloudflare", chat=None):
                     "bildmotiv": str(d.get("bildmotiv", "")).strip(),
                     "hashtags": _liste(d.get("hashtags"), tags=True)[:10],
                     "suchbegriffe": _liste(d.get("suchbegriffe"))[:8],
-                    "suchbegriffe_englisch": _liste(d.get("suchbegriffe_englisch"))[:5],
+                    "suchbegriffe_englisch": [] if EN else _liste(d.get("suchbegriffe_englisch"))[:5],
                 }
                 if not p["thema"] or not p["bildstil"]:
-                    raise ValueError("unvollständig")
+                    raise ValueError(t("unvollständig", "incomplete"))
                 return p
             except KitFehler:
                 raise
@@ -76,8 +94,10 @@ def ableiten(beschreibung, text_ki="cloudflare", chat=None):
                 fehler.append(f"{modell}: {exc}")
                 if "HTTP 4" in str(exc) and "429" not in str(exc):
                     break
-    raise KitFehler("Aus deiner Beschreibung konnte die KI gerade kein Profil ableiten ("
-                    + " | ".join(fehler[-2:]) + "). Beim nächsten Lauf wird es erneut versucht.")
+    raise KitFehler(t("Aus deiner Beschreibung konnte die KI gerade kein Profil ableiten (",
+                      "The AI could not derive a profile from your description right now (")
+                    + " | ".join(fehler[-2:]) + t("). Beim nächsten Lauf wird es erneut versucht.",
+                                                  "). The next run tries again."))
 
 
 def holen(cfg, verlauf, chat=None):
@@ -98,9 +118,9 @@ def anwenden(cfg, p):
     """Füllt leere Einstellungen aus dem Profil. Eingetragene Werte bleiben."""
     if not p:
         return cfg
-    t, g = cfg["texte"], cfg["geschichten"]
-    t["thema"] = t["thema"] or p["thema"]
-    t["stil"] = t["stil"] or p["stil"]
+    tx, g = cfg["texte"], cfg["geschichten"]
+    tx["thema"] = tx["thema"] or p["thema"]
+    tx["stil"] = tx["stil"] or p["stil"]
     g["thema"] = g["thema"] or p["thema"]
     g["bildstil"] = g["bildstil"] or p["bildstil"]
     if not g["suchbegriffe"] and not g["suchbegriffe_englisch"] and not g["startartikel"]:
@@ -115,5 +135,8 @@ def anwenden(cfg, p):
 
 
 def zusammenfassung(cfg):
-    return (f"So versteht die KI deinen Account: Thema „{cfg['texte']['thema']}“, Ton „{cfg['texte']['stil']}“, "
-            f"Bildstil „{cfg['bildstil']}“, Hashtags {' '.join(cfg['hashtags_allgemein'][:8])}")
+    tags = " ".join(cfg["hashtags_allgemein"][:8])
+    return t(f"So versteht die KI deinen Account: Thema „{cfg['texte']['thema']}“, Ton „{cfg['texte']['stil']}“, "
+             f"Bildstil „{cfg['bildstil']}“, Hashtags {tags}",
+             f"How the AI understands your account: topic \"{cfg['texte']['thema']}\", tone "
+             f"\"{cfg['texte']['stil']}\", image style \"{cfg['bildstil']}\", hashtags {tags}")

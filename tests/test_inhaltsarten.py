@@ -461,3 +461,29 @@ def test_story_nur_an_reel_tagen():
     assert inhalte.faellig(cfg, {"zuletzt": {}}, montag_mittag) == ["bild", "reel", "story"]
     montag_frueh = dt(2026, 11, 23, 10, 0, tzinfo=cfg["zeitzone"])
     assert inhalte.faellig(cfg, {"zuletzt": {}}, montag_frueh) == ["bild"]
+
+
+def test_online_stimme_faellt_aus_offline_stimme_uebernimmt(monkeypatch, tmp_path):
+    from autopilot import reels, sprecher
+
+    class Kaputt(sprecher.EdgeSprecher):
+        def __init__(self):
+            self.tempo, self.stimmung = 1.0, "neutral"
+
+        def sprechen(self, text, ziel):
+            raise RuntimeError("No audio was received")
+
+    class Offline:
+        def sprechen(self, text, ziel):
+            return 2.5
+
+    monkeypatch.setattr(sprecher, "ersatz", lambda tempo, stimmung: Offline())
+    teile = [{"text": "Eins."}, {"text": "Zwei.", "sprechen": "Zwei."}]
+    stimmen, dauern = reels.sprechen_mit_ersatz(teile, Kaputt(), str(tmp_path))
+    assert len(stimmen) == 2 and dauern == [2.85, 2.85]
+
+
+def test_sprechtext_ohne_sonderzeichen():
+    from autopilot import sprecher
+
+    assert sprecher._sprechtext("Der *Hook* — mit „Zitat“ … und 🙂") == "Der Hook , mit Zitat ... und"

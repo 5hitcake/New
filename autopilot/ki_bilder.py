@@ -11,6 +11,8 @@ import time
 import requests
 from PIL import Image
 
+from .sprache import EN, t
+
 # Wichtig: Diese Bild-KIs kennen keine Verneinung. Was im Text vorkommt ("no blood"), malen sie eher hinein.
 # Deshalb nur beschreiben, was man sehen will.
 
@@ -33,6 +35,23 @@ STILE = {
     "duester": ("Dunkel und düster", "dark moody photograph, low key lighting, fog, desaturated cold colors"),
     "fantasy": ("Fantasy", "epic fantasy concept art, magical glowing atmosphere, highly detailed, dramatic sky"),
 }
+# Englische Namen der Stile (Schlüssel in einstellungen.yml, Anzeige)
+STILE_EN = {
+    "foto": ("photo", "Realistic (photo)"), "kino": ("cinematic", "Cinematic film"),
+    "anime": ("anime", "Anime, hand-drawn"), "comic": ("comic", "Comic"), "3d": ("3d", "3D animation"),
+    "aquarell": ("watercolor", "Watercolor"), "oelgemaelde": ("oil_painting", "Oil painting"),
+    "skizze": ("sketch", "Pencil sketch"), "pixel": ("pixel", "Pixel art"), "flach": ("flat", "Flat illustration"),
+    "vintage": ("vintage", "Vintage photo"), "duester": ("dark", "Dark and moody"), "fantasy": ("fantasy", "Fantasy"),
+}
+
+
+def stil_name(schluessel):
+    """(Schlüssel wie in einstellungen.yml, Anzeigename) in der Sprache des Kits."""
+    if EN:
+        return STILE_EN[schluessel]
+    return schluessel, STILE[schluessel][0]
+
+
 STIL_PROBE_MOTIV = "a small cozy house by a lake with mountains behind it, a cat sitting on the porch, evening"
 
 OHNE_TEXT = "clean composition, plain unmarked surfaces, no text"
@@ -45,7 +64,7 @@ def _bild_aus(resp):
         return resp.content
     bild = (resp.json().get("result") or {}).get("image")
     if not bild:
-        raise RuntimeError("Antwort ohne Bild")
+        raise RuntimeError(t("Antwort ohne Bild", "response without image"))
     return base64.b64decode(bild)
 
 
@@ -71,13 +90,14 @@ def _erzeugen_cloudflare(prompt, http=requests, schlafen=time.sleep):
                 if resp.ok:
                     return Image.open(io.BytesIO(_bild_aus(resp))).convert("RGB")
                 if "daily free allocation" in resp.text:
-                    print("Bild-KI: Tageskontingent von Cloudflare aufgebraucht, nehme Farbverlauf.")
+                    print(t("Bild-KI: Tageskontingent von Cloudflare aufgebraucht, nehme Farbverlauf.",
+                            "Image AI: Cloudflare daily allowance used up, using a colour gradient."))
                     return None
                 if resp.status_code not in (429, 500, 502, 503, 504):
-                    print(f"Bild-KI {modell}: HTTP {resp.status_code}")
+                    print(t("Bild-KI", "Image AI") + f" {modell}: HTTP {resp.status_code}")
                     break
             except (requests.RequestException, RuntimeError, OSError) as exc:
-                print(f"Bild-KI {modell}: {type(exc).__name__}")
+                print(t("Bild-KI", "Image AI") + f" {modell}: {type(exc).__name__}")
             schlafen(8 * (versuch + 1))
     return None
 
@@ -96,9 +116,9 @@ def _erzeugen_pollinations(prompt, http=requests):
                             headers={"Authorization": f"Bearer {schluessel}"}, timeout=180)
             if resp.ok and resp.headers.get("Content-Type", "").startswith("image/"):
                 return Image.open(io.BytesIO(resp.content)).convert("RGB")
-            print(f"Bild-KI Pollinations: HTTP {resp.status_code}")
+            print(t("Bild-KI", "Image AI") + f" Pollinations: HTTP {resp.status_code}")
         except (requests.RequestException, OSError) as exc:
-            print(f"Bild-KI Pollinations: {type(exc).__name__}")
+            print(t("Bild-KI", "Image AI") + f" Pollinations: {type(exc).__name__}")
         time.sleep(10)
     return None
 
@@ -121,10 +141,11 @@ def stilproben(ordner, motiv=STIL_PROBE_MOTIV, erzeugen_fn=None):
     erzeugen_fn = erzeugen_fn or erzeugen
     os.makedirs(ordner, exist_ok=True)
     fertig = []
-    for schluessel, (name, stil) in STILE.items():
+    for intern, (_, stil) in STILE.items():
+        schluessel, name = stil_name(intern)
         bild = erzeugen_fn(f"{motiv}, {stil}")
         if bild is None:
-            print(f"Bildstil {schluessel}: kein Bild")
+            print(t(f"Bildstil {schluessel}: kein Bild", f"Image style {schluessel}: no image"))
             continue
         bild.thumbnail((640, 640))
         zeichnen = ImageDraw.Draw(bild)
@@ -135,8 +156,8 @@ def stilproben(ordner, motiv=STIL_PROBE_MOTIV, erzeugen_fn=None):
         text = f"{name}  ·  {schluessel}"
         zeichnen.rectangle([0, bild.height - 56, bild.width, bild.height], fill=(0, 0, 0))
         zeichnen.text((16, bild.height - 48), text, fill=(255, 255, 255), font=font)
-        ziel = os.path.join(ordner, f"bildstil_{schluessel}.jpg")
+        ziel = os.path.join(ordner, t(f"bildstil_{schluessel}.jpg", f"style_{schluessel}.jpg"))
         bild.save(ziel, quality=85)
         fertig.append(ziel)
-        print(f"Bildstil {schluessel} erstellt")
+        print(t(f"Bildstil {schluessel} erstellt", f"Image style {schluessel} created"))
     return fertig

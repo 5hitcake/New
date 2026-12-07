@@ -1,6 +1,7 @@
-"""Bibeltexte im genauen Wortlaut: Lutherbibel 1912 (gemeinfrei), liegt dem Kit bei.
+"""Bibeltexte im genauen Wortlaut, liegen dem Kit bei (beide gemeinfrei):
+Deutsch: Lutherbibel 1912. Englisch: World English Bible (WEB).
 
-Die KI schlägt nur die Stelle vor (z.B. "Psalm 23,1"), der Text kommt immer aus der Lutherbibel.
+Die KI schlägt nur die Stelle vor (z.B. "Psalm 23,1" bzw. "Psalm 23:1"), der Text kommt immer aus der Datei.
 So wird kein Vers falsch zitiert.
 """
 import difflib
@@ -10,10 +11,13 @@ import os
 import re
 from functools import lru_cache
 
-from .einstellungen import ROOT
+from .einstellungen import DATEN
+from .sprache import EN
 
-DATEI = os.path.join(ROOT, "daten", "luther1912.json.gz")
-UEBERSETZUNG = "Luther 1912"
+DATEI = os.path.join(DATEN, "web.json.gz" if EN else "luther1912.json.gz")
+UEBERSETZUNG = "WEB" if EN else "Luther 1912"
+UEBERSETZUNG_LANG = "World English Bible" if EN else "Lutherbibel 1912"
+TRENNER = ":" if EN else ","
 
 # (Kürzel in der Datei, Anzeigename, weitere Schreibweisen)
 BUECHER = [
@@ -44,6 +48,28 @@ BUECHER = [
 ]
 
 
+# Englische Namen (Anzeige, weitere Schreibweisen), gleiche Reihenfolge wie BUECHER
+ENGLISCH = [
+    ("Genesis", "gn"), ("Exodus", "exo"), ("Leviticus", "lv"), ("Numbers", "nm nu"), ("Deuteronomy", "dt deu"),
+    ("Joshua", "josh"), ("Judges", "jdg judg"), ("Ruth", "rth"), ("1 Samuel", "1sm 1samuel"),
+    ("2 Samuel", "2sm 2samuel"), ("1 Kings", "1kgs 1ki 1kings"), ("2 Kings", "2kgs 2ki 2kings"),
+    ("1 Chronicles", "1chron 1ch"), ("2 Chronicles", "2chron 2ch"), ("Ezra", "ezr"), ("Nehemiah", "ne"),
+    ("Esther", "esth"), ("Job", "jb"), ("Psalm", "psalms psa pss"), ("Proverbs", "prov pr prv"),
+    ("Ecclesiastes", "eccl ecc qoheleth"), ("Song of Solomon", "song songofsongs songofsolomon sos canticles"),
+    ("Isaiah", "isa is"), ("Jeremiah", "jer je"), ("Lamentations", "lam la"), ("Ezekiel", "ezek eze"),
+    ("Daniel", "dan dn"), ("Hosea", "hos ho"), ("Joel", "jl"), ("Amos", "am"), ("Obadiah", "obad"),
+    ("Jonah", "jnh"), ("Micah", "mic"), ("Nahum", "na"), ("Habakkuk", "hab hb"), ("Zephaniah", "zeph zep"),
+    ("Haggai", "hg"), ("Zechariah", "zech zec"), ("Malachi", "mal ml"), ("Matthew", "matt mt"),
+    ("Mark", "mrk mk"), ("Luke", "luk lk"), ("John", "jhn jn"), ("Acts", "acts of the apostles"),
+    ("Romans", "rom ro"), ("1 Corinthians", "1cor 1co"), ("2 Corinthians", "2cor 2co"), ("Galatians", "gal ga"),
+    ("Ephesians", "eph"), ("Philippians", "phil php"), ("Colossians", "col"), ("1 Thessalonians", "1thess 1th"),
+    ("2 Thessalonians", "2thess 2th"), ("1 Timothy", "1tim 1ti"), ("2 Timothy", "2tim 2ti"), ("Titus", "ti"),
+    ("Philemon", "phlm phm"), ("Hebrews", "heb"), ("James", "jas jm"), ("1 Peter", "1pet 1pe"),
+    ("2 Peter", "2pet 2pe"), ("1 John", "1jn 1john"), ("2 John", "2jn 2john"), ("3 John", "3jn 3john"),
+    ("Jude", "jud"), ("Revelation", "rev revelations apocalypse re"),
+]
+
+
 def _schluessel(name):
     """'1. Mose' / '1 Mose' / '1.Mo' -> '1mose' bzw. '1mo'."""
     n = name.lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
@@ -53,9 +79,13 @@ def _schluessel(name):
 @lru_cache(maxsize=1)
 def _namen():
     karte = {}
-    for kurz, anzeige, weitere in BUECHER:
-        for n in [anzeige, kurz] + weitere.split():
-            karte[_schluessel(n)] = (kurz, anzeige)
+    for (kurz, anzeige, weitere), (englisch, en_weitere) in zip(BUECHER, ENGLISCH):
+        name = englisch if EN else anzeige
+        # Die Sprache des Kits gewinnt bei Doppeldeutigkeiten (z.B. "Mark" vs. "Mk"), darum zuletzt eintragen
+        andere = [englisch] + en_weitere.split() if not EN else [anzeige] + weitere.split()
+        eigene = [anzeige] + weitere.split() if not EN else [englisch] + en_weitere.split()
+        for n in andere + [kurz] + eigene:
+            karte[_schluessel(n)] = (kurz, name)
     return karte
 
 
@@ -73,7 +103,8 @@ def stelle_lesen(stelle):
     """'Psalm 23,1-4' -> (Kürzel, Anzeigename, Kapitel, Vers von, Vers bis, Kapitel bis) oder None.
     Ohne Vers: das ganze Kapitel (bzw. Kapitel 6-9)."""
     stelle = re.sub(r"\(.*?\)", "", str(stelle or "")).strip().rstrip(".")
-    stelle = re.sub(r"\b(?:Luther|Lutherbibel)\b.*$", "", stelle, flags=re.IGNORECASE).strip()
+    stelle = re.sub(r"\b(?:Luther|Lutherbibel|WEB|KJV|NIV|ESV|NKJV|World English Bible)\b.*$", "", stelle,
+                    flags=re.IGNORECASE).strip()
     m = STELLE.match(stelle)
     if not m:
         return None
@@ -92,7 +123,7 @@ def ist_stelle(text):
 
 
 def text(stelle, max_zeichen=9000):
-    """(schöne Stelle, Text) im Wortlaut der Lutherbibel 1912, oder None wenn es die Stelle nicht gibt."""
+    """(schöne Stelle, Text) im Wortlaut der beiliegenden Bibel, oder None wenn es die Stelle nicht gibt."""
     s = stelle_lesen(stelle)
     if not s:
         return None
@@ -112,16 +143,20 @@ def text(stelle, max_zeichen=9000):
     if not 1 <= von <= len(verse):
         return None
     inhalt = " ".join(v for v in verse[von - 1:bis] if v).strip()
-    schoen = f"{anzeige} {kap},{von}" + (f"–{bis}" if bis > von else "")
+    schoen = f"{anzeige} {kap}{TRENNER}{von}" + (f"–{bis}" if bis > von else "")
     return schoen, inhalt[:max_zeichen]
 
 
 def _norm(t):
-    return re.sub(r"[^a-zäöüß ]", "", t.lower().replace("ß", "ss")).split()
+    return re.sub(r"[^a-zäöüß' ]", "", t.lower().replace("ß", "ss").replace("’", "'")).split()
 
 
 VORSPANN = re.compile(r"^(Ein Psalm Davids?|Ein Psalm|Ein Lied[^.;:]*|Ein Gebet[^.;:]*|Dem Vorsänger[^.;:]*|"
-                      r"Eine Unterweisung[^.;:]*)[.;:,]\s*", re.IGNORECASE)
+                      r"Eine Unterweisung[^.;:]*|A Psalm[^.;:]*|A Song[^.;:]*|A Prayer[^.;:]*|"
+                      r"For the Chief Musician[^.;:]*|A contemplation[^.;:]*|A Poem[^.;:]*|A Michtam[^.;:]*|"
+                      r"Maschil[^.;:]*|By the sons of [^.;:]*|By David[^.;:]*|By Asaph[^.;:]*|By Solomon[^.;:]*|"
+                      r"By Moses[^.;:]*|Of David[^.;:]*|According to [^.;:]*|Set to [^.;:]*|On [A-Z][^.;:]*|"
+                      r"To bring to remembrance[^.;:]*|To teach[^.;:]*)[.;:,]\s*", re.IGNORECASE)
 
 
 def wortlaut(stelle, vorschlag="", max_woerter=30):
@@ -132,7 +167,10 @@ def wortlaut(stelle, vorschlag="", max_woerter=30):
     if not t:
         return None
     schoen, inhalt = t
-    inhalt = VORSPANN.sub("", inhalt).strip()
+    teil = stelle_lesen(stelle)
+    if teil and teil[0] == "Ps" and teil[3] == 1:  # Überschriften gibt es nur am Anfang eines Psalms
+        for _ in range(4):  # sie können aus mehreren Teilen bestehen
+            inhalt = VORSPANN.sub("", inhalt).strip()
     if vorschlag and len(inhalt.split()) > max_woerter:  # nur kürzen, wenn der Vers zu lang ist
         teile = [x.strip() for x in re.split(r"(?<=[.;:!?])\s+", inhalt) if x.strip()]
         ziel = " ".join(_norm(vorschlag))
