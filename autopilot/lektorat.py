@@ -116,6 +116,8 @@ gleiche Schlüssel, gleiche Anzahl Szenen.
    leicht beantworten kann (z.B. Entweder-oder oder "Hättest du …?").
 5. Inhalt: Ändere KEINE Fakten, Namen, Zahlen, Orte oder Ereignisse und erfinde nichts dazu. Lass die Felder
    "bild", "titel" und "hashtags" genau so, wie sie sind. Pro Szene genau 1 Schlüsselwort in *Sternchen*.
+6. Länge: Jede Szene bleibt bei 12 bis 18 Wörtern (zähle nach!), der Hook bei 6 bis 14 Wörtern.
+   Lieber umformulieren als kürzen.
 {hinweise}"""
 
 LEKTORAT_EN = """You are an editor and native speaker of {sprache} and you write the best scripts for Instagram Reels.
@@ -133,6 +135,8 @@ of scenes.
    easy to answer (e.g. either/or or "Would you have …?").
 5. Content: change NO facts, names, numbers, places or events and invent nothing. Leave the fields "bild",
    "titel" and "hashtags" exactly as they are. Exactly 1 keyword per scene in *asterisks*.
+6. Length: every scene stays at 12 to 18 words (count them!), the hook at 6 to 14 words. Rephrase rather than
+   shorten.
 {hinweise}"""
 
 
@@ -147,26 +151,38 @@ def lektorieren(skript, chat, modell, quelltext=None, soll=None, ausgabe=print):
     felder = {k: skript[k] for k in ("titel", "hook", "szenen", "frage", "hashtags") if k in skript}
     nachrichten = [{"role": "system", "content": system},
                    {"role": "user", "content": json.dumps(felder, ensure_ascii=False)}]
-    try:
-        neu = geschichten._json_aus(chat(nachrichten, modell))
-    except Exception as exc:  # noqa: BLE001 - dann bleibt das alte Skript
-        if type(exc).__name__ == "KitFehler":
-            raise
-        ausgabe(t(f"  Lektorat übersprungen ({type(exc).__name__})", f"  Proofreading skipped ({type(exc).__name__})"))
-        return alt
-    szenen = neu.get("szenen") if isinstance(neu, dict) else None
-    if not isinstance(szenen, list) or len(szenen) != len(alt["szenen"]) or not isinstance(neu.get("hook"), dict):
-        ausgabe(t("  Lektorat verworfen (Aufbau geändert)", "  Proofreading discarded (structure changed)"))
-        return alt
-    ergebnis = copy.deepcopy(alt)
-    ergebnis["hook"]["text"] = str(neu["hook"].get("text") or alt["hook"]["text"])
-    for alt_s, neu_s in zip(ergebnis["szenen"], szenen):
-        if isinstance(neu_s, dict) and neu_s.get("text"):
-            alt_s["text"] = str(neu_s["text"])  # Bildbeschreibung bleibt immer die alte
-    ergebnis["frage"] = str(neu.get("frage") or alt.get("frage", ""))
-    probleme = geschichten.pruefen(ergebnis, soll or len(alt["szenen"]))
-    if probleme:
-        ausgabe(t("  Lektorat verworfen: ", "  Proofreading discarded: ") + "; ".join(probleme)[:200])
+    ergebnis = None
+    for versuch in range(2):  # beim zweiten Versuch mit den Problemen der ersten Fassung
+        try:
+            antwort = chat(nachrichten, modell)
+            neu = geschichten._json_aus(antwort)
+        except Exception as exc:  # noqa: BLE001 - dann bleibt das alte Skript
+            if type(exc).__name__ == "KitFehler":
+                raise
+            ausgabe(t(f"  Lektorat übersprungen ({type(exc).__name__})",
+                      f"  Proofreading skipped ({type(exc).__name__})"))
+            return alt
+        szenen = neu.get("szenen") if isinstance(neu, dict) else None
+        if not isinstance(szenen, list) or len(szenen) != len(alt["szenen"]) or not isinstance(neu.get("hook"), dict):
+            probleme = [p(f"Es müssen genau {len(alt['szenen'])} Szenen bleiben, gleiche Schlüssel",
+                          f"There must be exactly {len(alt['szenen'])} scenes, same keys")]
+        else:
+            ergebnis = copy.deepcopy(alt)
+            ergebnis["hook"]["text"] = str(neu["hook"].get("text") or alt["hook"]["text"])
+            for alt_s, neu_s in zip(ergebnis["szenen"], szenen):
+                if isinstance(neu_s, dict) and neu_s.get("text"):
+                    alt_s["text"] = str(neu_s["text"])  # Bildbeschreibung bleibt immer die alte
+            ergebnis["frage"] = str(neu.get("frage") or alt.get("frage", ""))
+            probleme = geschichten.pruefen(ergebnis, soll or len(alt["szenen"]))
+        if not probleme:
+            break
+        ausgabe(t("  Lektorat: Fassung verworfen: ", "  Proofreading: version discarded: ") + "; ".join(probleme)[:200])
+        ergebnis = None
+        nachrichten = nachrichten[:2] + [{"role": "assistant", "content": antwort}, {
+            "role": "user", "content": p("Bitte korrigieren: ", "Please fix: ") + "; ".join(probleme)
+            + p(". Jede Szene 12 bis 18 Wörter, der Hook 6 bis 14 Wörter. Nur JSON.",
+                ". Every scene 12 to 18 words, the hook 6 to 14 words. JSON only.")}]
+    if ergebnis is None:
         return alt
     if quelltext:  # Faktencheck der neuen Fassung: verfälschte Teile bekommen den alten Text zurück
         falsch = geschichten.faktencheck(ergebnis, quelltext, chat, modell)
