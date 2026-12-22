@@ -1,0 +1,49 @@
+name: Kit 3.1 Test
+
+# Nur für den Test-Branch: Vorschau-Läufe (postet NIE) und Stimmenprüfung. Ergebnisse in Branch kit-test-ergebnis.
+on:
+  push:
+    branches: [kit-3.1-test]
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r requirements.txt edge-tts==7.3.1 && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - name: Läufe
+        run: |
+          set +e
+          mkdir -p ergebnis
+          for teil in $(cat testlauf/plan.txt); do
+            echo "::group::$teil"
+            if [ "$teil" = "stimmen" ]; then
+              python werkzeuge/stimmen_pruefen.py ergebnis/stimmen --piper 2>&1 | tee ergebnis/stimmen.log
+              rm -rf ergebnis/stimmen/_piper
+            else
+              cp testlauf/$teil.yml einstellungen.yml
+              rm -rf ausgabe
+              python -m autopilot lauf --aktion vorschau 2>&1 | tee ergebnis/$teil.log
+              mkdir -p ergebnis/$teil && cp -r ausgabe/* ergebnis/$teil/ 2>/dev/null
+            fi
+            echo "::endgroup::"
+          done
+          git checkout -- einstellungen.yml
+      - name: Ergebnisse in Branch kit-test-ergebnis
+        run: |
+          cd ergebnis
+          git init -q -b kit-test-ergebnis
+          git -c user.name=test -c user.email=test@users.noreply.github.com add -A
+          git -c user.name=test -c user.email=test@users.noreply.github.com commit -qm "Testergebnis"
+          git push -qf "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" kit-test-ergebnis
