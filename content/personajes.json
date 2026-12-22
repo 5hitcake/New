@@ -1,0 +1,380 @@
+{
+  "_info": "Aspecto fijo de cada personaje (en inglés, para la IA de imágenes). Se usa en TODAS las imágenes donde aparece el personaje, para que se vea igual en cada reel, como una serie. 'buscar' = cómo se reconoce en la descripción de la imagen. 'referencia': true = esta figura tiene una imagen de referencia en content/personajes/<id>.jpg (se crea con la acción character-images; para crearla de nuevo, borrá la imagen).",
+  "personajes": [
+    {
+      "id": "odin",
+      "nombre": "Odín",
+      "buscar": [
+        "\\bodin\\b|\\bodín\\b"
+      ],
+      "aspecto": "Odin: tall old man of about 60, as the Edda describes him as a wanderer: long grey-white beard reaching his chest, long grey hair, only ONE eye (a black leather patch over the LEFT eye, he gave the eye at Mimir's well), a battered grey felt traveller's hat with a LOW ROUND crown and a very broad, floppy brim that shades his face, like a medieval pilgrim's hat, a long dark blue-grey hooded wool cloak, plain grey wool tunic, leaning on the tall ash-wood spear Gungnir",
+      "referencia": true
+    },
+    {
+      "id": "thor",
+      "nombre": "Thor",
+      "buscar": [
+        "\\bthor\\b"
+      ],
+      "aspecto": "Thor: tall, broad, very strong man in his late thirties with long red hair and a thick red beard (as in the sagas), fierce eyes, plain Viking Age clothes: knee-length brown wool tunic, short simple mail shirt, the wide iron belt of strength (Megingjord), iron gloves (Jarngreipr), a dark wool cloak, bareheaded with his hair visible",
+      "referencia": true
+    },
+    {
+      "id": "loki",
+      "nombre": "Loki",
+      "buscar": [
+        "\\bloki\\b"
+      ],
+      "aspecto": "Loki: handsome, fair-skinned man in his thirties (the Edda calls him fair and handsome), shoulder-length light brown hair, a short neat beard, clever narrow eyes and a sly smile, plain Viking Age clothes in muted grey and brown wool with a silver cloak pin, bareheaded with his hair visible",
+      "referencia": true
+    },
+    {
+      "id": "freyja",
+      "nombre": "Freya",
+      "buscar": [
+        "\\bfreyja\\b|\\bfreya\\b"
+      ],
+      "aspecto": "Freyja: beautiful Norse goddess in her twenties with very long wavy golden hair, a simple white linen dress, a cloak of brown falcon feathers, the golden necklace Brisingamen of the dwarves around her neck, bareheaded with her hair visible",
+      "referencia": true
+    },
+    {
+      "id": "frigg",
+      "nombre": "Frigg",
+      "buscar": [
+        "\\bfrigg\\b"
+      ],
+      "aspecto": "Frigg: dignified Norse queen in her forties with long braided light-brown hair under a white linen head cloth, a deep blue wool dress with an apron dress and oval brooches, a ring of keys at her belt, a calm wise face",
+      "referencia": true
+    },
+    {
+      "id": "tyr",
+      "nombre": "Tyr",
+      "buscar": [
+        "\\btyr\\b|\\btýr\\b"
+      ],
+      "aspecto": "Tyr: stern Norse war god in his forties with short dark-brown hair and a short dark beard, a simple mail shirt over a brown wool tunic, a dark red wool cloak, a sword at his belt, bareheaded with his hair visible",
+      "referencia": true
+    },
+    {
+      "id": "baldr",
+      "nombre": "Baldr",
+      "buscar": [
+        "\\bbaldr\\b|\\bbalder\\b"
+      ],
+      "aspecto": "Baldr: young Norse god in his twenties, so fair and bright that light seems to shine from him (as in the Edda), short fair blond hair, very pale eyebrows, clean-shaven, a gentle face, a white wool tunic with simple woven bands, bareheaded with his hair visible",
+      "referencia": true
+    },
+    {
+      "id": "hod",
+      "nombre": "Höd",
+      "buscar": [
+        "\\bh[öo]d\\b|\\bh[öo]dr\\b|blind god"
+      ],
+      "aspecto": "Höd: blind Norse god in his twenties, short dark hair, closed eyes, a simple grey tunic, holding a walking stick, bareheaded with his hair visible",
+      "referencia": true
+    },
+    {
+      "id": "heimdall",
+      "nombre": "Heimdall",
+      "buscar": [
+        "\\bheimdall"
+      ],
+      "aspecto": "Heimdall: youthful watchman god of about 30 with a smooth young face and bright eyes, the white god of the Edda: short golden-blond hair, a short golden-blond beard, golden teeth visible when he smiles, a white wool cloak over a simple mail shirt, the long curved horn Gjallarhorn at his side, bareheaded with his hair visible",
+      "referencia": true
+    },
+    {
+      "id": "frey",
+      "nombre": "Frey",
+      "buscar": [
+        "\\bfreyr?\\b|\\bfrey\\b"
+      ],
+      "aspecto": "Frey: handsome Norse god in his twenties with shoulder-length golden-blond hair and a short blond beard, a green cloak over a brown tunic, bareheaded with his hair visible",
+      "referencia": true
+    },
+    {
+      "id": "njord",
+      "nombre": "Njord",
+      "buscar": [
+        "\\bnjord\\b|\\bnj[öo]r[ðd]r?\\b"
+      ],
+      "aspecto": "Njord: Norse sea god in his fifties with a grey beard and grey hair tied back, a sea-blue cloak, standing by the shore, bareheaded with his hair visible",
+      "referencia": true
+    },
+    {
+      "id": "sif",
+      "nombre": "Sif",
+      "buscar": [
+        "\\bsif\\b"
+      ],
+      "aspecto": "Sif: Norse goddess in her twenties with extremely long, shining golden hair down to her knees, a pale yellow dress, bareheaded with her hair visible",
+      "referencia": true
+    },
+    {
+      "id": "idunn",
+      "nombre": "Idunn",
+      "buscar": [
+        "i[ðd]unn|idun"
+      ],
+      "aspecto": "Idunn: young Norse goddess with long brown hair crowned with small white flowers, a light green dress, carrying a wicker basket of golden apples, bareheaded with her hair visible",
+      "referencia": true
+    },
+    {
+      "id": "skadi",
+      "nombre": "Skadi",
+      "buscar": [
+        "ska[ðd]i"
+      ],
+      "aspecto": "Skadi: tall giantess huntress in her twenties with long black braided hair, white furs, a bow on her back, skis, bareheaded with her hair visible",
+      "referencia": true
+    },
+    {
+      "id": "hel",
+      "nombre": "Hel",
+      "buscar": [
+        "\\bhel\\b"
+      ],
+      "aspecto": "Hel: pale stern young woman, the left half of her face and body pale white, the right half dark blue-black like a corpse, long black hair, a black hooded robe, bareheaded with her hair visible",
+      "referencia": true
+    },
+    {
+      "id": "angrboda",
+      "nombre": "Angrboda",
+      "buscar": [
+        "angrbo[ðd]a"
+      ],
+      "aspecto": "Angrboda: a tall, gaunt giantess with long black hair, pale skin and a dark ragged fur cloak, a human woman's face and body , bareheaded with her hair visible",
+      "referencia": true
+    },
+    {
+      "id": "sigyn",
+      "nombre": "Sigyn",
+      "buscar": [
+        "\\bsigyn\\b"
+      ],
+      "aspecto": "Sigyn: gentle Norse woman in her thirties with long light-brown braided hair and a simple grey dress, holding a bowl, bareheaded with her hair visible",
+      "referencia": true
+    },
+    {
+      "id": "fenrir",
+      "nombre": "Fenrir y los lobos",
+      "buscar": [
+        "\\bfenrir\\b|\\bfenris\\b|\\bwolf\\b|\\bwolves\\b"
+      ],
+      "aspecto": "the wolf: an enormous grey wolf with dark grey back fur, light grey chest, glowing yellow eyes, a real wolf on four legs with paws, standing on four legs, wild and bare like a real wolf",
+      "referencia": true
+    },
+    {
+      "id": "jormungandr",
+      "nombre": "Jörmungandr",
+      "buscar": [
+        "midgard serpent|world serpent|j[öo]rmungand"
+      ],
+      "aspecto": "the Midgard Serpent: a colossal dark green sea serpent with black scales and glowing yellow eyes rising out of an empty stormy ocean, only the serpent and the waves",
+      "referencia": false
+    },
+    {
+      "id": "sleipnir",
+      "nombre": "Sleipnir",
+      "buscar": [
+        "\\bsleipnir\\b|eight-legged"
+      ],
+      "aspecto": "Sleipnir: Odin's grey horse with eight legs, seen from the side at a distance"
+    },
+    {
+      "id": "cuervos",
+      "nombre": "Huginn y Muninn",
+      "buscar": [
+        "\\bravens?\\b|huginn|muninn"
+      ],
+      "aspecto": "two black ravens with glossy feathers, each with two legs"
+    },
+    {
+      "id": "thjalfi",
+      "nombre": "Thjálfi y Röskva",
+      "buscar": [
+        "thj[áa]lfi|r[öo]skva|farm boy"
+      ],
+      "aspecto": "Thjálfi: a fast, lean farm boy of about 14 with messy blond hair and a brown wool tunic, bareheaded with his hair visible",
+      "referencia": true
+    },
+    {
+      "id": "dwarfs",
+      "nombre": "Enanos",
+      "buscar": [
+        "\\bdwarf|\\bdwarves|\\bdwarfs|andvari|alv[íi]ss|brokk|sindri"
+      ],
+      "aspecto": "a dwarf: a very short, stocky bearded smith, only half the height of a man, with a long braided brown beard, a leather apron, face visible, in an underground forge"
+    },
+    {
+      "id": "thrym",
+      "nombre": "Thrym",
+      "buscar": [
+        "\\bthrym\\b"
+      ],
+      "aspecto": "Thrym: a towering giant twice the height of a man, tall and long-limbed with a big heavy body, (jotunn) with weathered skin, a long white beard and grey furs, a broad grinning face, a giant of the old myths, bareheaded with his hair visible",
+      "referencia": true
+    },
+    {
+      "id": "hymir",
+      "nombre": "Hymir",
+      "buscar": [
+        "\\bhymir\\b"
+      ],
+      "aspecto": "Hymir: a towering grim giant twice the height of a man, tall and long-limbed, weathered ruddy skin, a long white beard with icicles hanging in it, bushy white eyebrows, dark brown furs, bareheaded",
+      "referencia": true
+    },
+    {
+      "id": "thjazi",
+      "nombre": "Thjazi",
+      "buscar": [
+        "thjazi|[þt]jazi"
+      ],
+      "aspecto": "Thjazi: a giant in the shape of an enormous brown eagle"
+    },
+    {
+      "id": "hrungnir",
+      "nombre": "Hrungnir",
+      "buscar": [
+        "hrungnir"
+      ],
+      "aspecto": "Hrungnir: a giant whose head and heart are made of grey stone, a stone shield"
+    },
+    {
+      "id": "surtr",
+      "nombre": "Surt",
+      "buscar": [
+        "surtr?\\b"
+      ],
+      "aspecto": "Surtr: a colossal fire giant made of glowing embers with a flaming sword"
+    },
+    {
+      "id": "ymir",
+      "nombre": "Ymir",
+      "buscar": [
+        "\\bymir\\b"
+      ],
+      "aspecto": "Ymir: a primeval giant made of ice and frost"
+    },
+    {
+      "id": "mimir",
+      "nombre": "Mímir",
+      "buscar": [
+        "\\bm[íi]mir\\b"
+      ],
+      "aspecto": "Mimir: a tall, lean, ancient wise man of normal human proportions with a long white beard, deep calm eyes and a dark grey hooded cloak, standing by a well",
+      "referencia": true
+    },
+    {
+      "id": "gods",
+      "nombre": "Los dioses",
+      "buscar": [
+        "\\bgods\\b|\\baesir\\b|\\bæsir\\b"
+      ],
+      "aspecto": "the Norse gods: dignified warriors and nobles in Viking Age clothes, cloaks and tunics, human-sized with noble human faces"
+    },
+    {
+      "id": "valkiria",
+      "nombre": "Valquirias",
+      "buscar": [
+        "\\bvalkyries?\\b"
+      ],
+      "aspecto": "a valkyrie: woman warrior with a long blond braid in a mail shirt and a plain helmet"
+    },
+    {
+      "id": "giants",
+      "nombre": "Gigantes",
+      "buscar": [
+        "\\bgiants\\b|\\bgiant\\b(?=\\s*(?:[,.;]|$|\\s(?:with|in|on|at|who|is|was|named|called|standing|sitting|walking|holding|from|and|laughing|shouting|towering|falling)\\b))|j[öo]tun"
+      ],
+      "aspecto": "a jotunn: a huge, rough giant of the old myths with weathered skin, a long beard and furs"
+    },
+    {
+      "id": "yggdrasil",
+      "nombre": "Yggdrasil",
+      "buscar": [
+        "yggdrasil"
+      ],
+      "aspecto": "Yggdrasil: a colossal ash tree whose branches reach into the sky and whose roots go deep into the earth"
+    },
+    {
+      "id": "thor's-goats",
+      "nombre": "Thor's goats",
+      "buscar": [
+        "(thor|chariot|tanngrisnir|tanngnjostr).*\\bgoats?\\b|\\bgoats?\\b.*(thor|chariot)"
+      ],
+      "aspecto": "Thor's goats: two large grey billy goats with curved horns"
+    },
+    {
+      "id": "freyja's-cats",
+      "nombre": "Freyja's cats",
+      "buscar": [
+        "(freyj?a|chariot).*\\bcats?\\b|\\bcats?\\b.*(freyj?a|chariot)"
+      ],
+      "aspecto": "Freyja's cats: two large grey Norwegian forest cats pulling a chariot"
+    },
+    {
+      "id": "grýla",
+      "nombre": "Grýla",
+      "buscar": [
+        "gr[ýy]la"
+      ],
+      "aspecto": "Grýla: a huge, ugly old troll woman with wild grey hair, hooked nose and ragged dark clothes, carrying an empty sack, in a snowy Icelandic mountain landscape"
+    },
+    {
+      "id": "leppalúði",
+      "nombre": "Leppalúði",
+      "buscar": [
+        "lepp?al[úu]ð|leppaludi"
+      ],
+      "aspecto": "Leppalúði: Grýla's lazy, scruffy troll husband sitting in a dark cave"
+    },
+    {
+      "id": "the-yule-lads",
+      "nombre": "the Yule Lads",
+      "buscar": [
+        "yule lads?|j[óo]lasvein"
+      ],
+      "aspecto": "the Yule Lads: mischievous, scruffy Icelandic troll-like men in old wool clothes, long beards, sneaking around turf farmhouses at night"
+    },
+    {
+      "id": "mjölnir",
+      "nombre": "Mjölnir",
+      "buscar": [
+        "mj[öo]lnir|\\bhammer\\b"
+      ],
+      "aspecto": "Mjölnir: a short-handled iron war hammer with a heavy square head"
+    },
+    {
+      "id": "gleipnir",
+      "nombre": "Gleipnir",
+      "buscar": [
+        "gleipnir"
+      ],
+      "aspecto": "Gleipnir: a thin, silky ribbon that shines softly"
+    },
+    {
+      "id": "two-huge-grey-wolves",
+      "nombre": "two huge grey wolves chasing the sun and the moon across the sky",
+      "buscar": [
+        "sk[öo]ll|\\bhati\\b"
+      ],
+      "aspecto": "two huge grey wolves chasing the sun and the moon across the sky"
+    },
+    {
+      "id": "a-small-sprig-of-mis",
+      "nombre": "a small sprig of mistletoe",
+      "buscar": [
+        "\\bmistletoe\\b"
+      ],
+      "aspecto": "a small sprig of mistletoe"
+    },
+    {
+      "id": "the-yule-cat",
+      "nombre": "the Yule Cat",
+      "buscar": [
+        "yule cat|j[óo]lak[öo]tt"
+      ],
+      "aspecto": "the Yule Cat: a huge black cat with glowing eyes prowling through snowy Icelandic farmland"
+    }
+  ]
+}
