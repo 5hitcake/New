@@ -1,0 +1,7 @@
+Lege hier Musik für Reels ab (MP3, WAV, M4A oder AAC).
+Welche Musik läuft, legst du in einstellungen.yml unter reel → musik fest, nichts ist zufällig:
+- "aus"         keine Musik
+- "titel.mp3"   immer genau dieser Titel (Dateiname genau so schreiben, auch Groß-/Kleinschreibung)
+- "wechseln"    alle Titel in diesem Ordner der Reihe nach
+- "stimmung"    Titel aus musik/duester, musik/ruhig oder musik/neutral, passend zum Klang des Sprechers
+Nur Musik verwenden, die du kommerziell nutzen darfst (z.B. Pixabay Music oder die YouTube Audio Library, Lizenz jeweils prüfen).

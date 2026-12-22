@@ -1,0 +1,13 @@
+# ============================================================
+#  Pronunciation list (only for Reels with a narrator)
+#
+#  If the narrator mispronounces a name or word, add it here:
+#  on the left the word as in the subtitles, on the right how it should sound.
+#  Only the voice changes. The image and the caption keep the correct spelling.
+#  Lines starting with # are explanations.
+#
+#  Examples (they apply without the # in front):
+#  Tyr = Teer
+#  Worcestershire = Wooster-sher
+#  Hermione = Her-my-oh-nee
+# ============================================================

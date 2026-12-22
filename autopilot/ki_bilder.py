@@ -55,7 +55,9 @@ def stil_name(schluessel):
 STIL_PROBE_MOTIV = "a small cozy house by a lake with mountains behind it, a cat sitting on the porch, evening"
 
 OHNE_TEXT = "clean composition, plain unmarked surfaces, no text"
-MODELLE = ["@cf/black-forest-labs/flux-1-schnell", "@cf/black-forest-labs/flux-2-klein-4b"]
+# Zuerst FLUX.2 klein: deutlich bessere Bilder (Hände, Gesichter, Anatomie), ca. 100 bis 160 Neuronen pro Bild.
+# FLUX.1 schnell ist der günstigere Ersatz, falls FLUX.2 gerade nicht antwortet.
+MODELLE = ["@cf/black-forest-labs/flux-2-klein-4b", "@cf/black-forest-labs/flux-1-schnell"]
 BREITE, HOEHE = 768, 1344
 
 

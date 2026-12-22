@@ -195,11 +195,26 @@ def test_story_reel_mit_sprecher(tmp_path):
 
 
 @ffmpeg_fehlt
-def test_story_reel_ohne_ki_bilder_und_ohne_sprecher(tmp_path):
+def test_story_reel_ohne_ki_bilder_wird_nicht_gepostet(tmp_path):
+    """Lieber kein Reel als eines voller leerer Farbflächen (z.B. Kontingent der Bild-KI leer)."""
     cfg = basis("geschichten")
     skript = geschichten.aufraeumen(json.loads(json.dumps(SKRIPT)))
-    _, _, quellen = reels.geschichten_reel(cfg, skript, str(tmp_path / "r.mp4"), bild_quelle=lambda p: None)
-    assert set(quellen) == {"farbverlauf"}
+    with pytest.raises(KitFehler, match="nicht gepostet"):
+        reels.geschichten_reel(cfg, skript, str(tmp_path / "r.mp4"), bild_quelle=lambda p: None)
+
+
+@ffmpeg_fehlt
+def test_story_reel_ein_fehlendes_bild_ist_ok(tmp_path):
+    cfg = basis("geschichten")
+    skript = geschichten.aufraeumen(json.loads(json.dumps(SKRIPT)))
+    zaehler = {"n": 0}
+
+    def quelle(prompt):
+        zaehler["n"] += 1
+        return None if zaehler["n"] == 3 else Image.new("RGB", (768, 1344), (40, 60, 90))
+
+    _, _, quellen = reels.geschichten_reel(cfg, skript, str(tmp_path / "r.mp4"), bild_quelle=quelle)
+    assert quellen.count("farbverlauf") == 1
 
 
 def test_caption_nennt_quelle_und_ki():
@@ -377,7 +392,7 @@ def test_fiktion_merkt_titel():
         return json.dumps(skript)
 
     g = {"thema": "Gruselgeschichten", "quelle": "fiktion", "suchbegriffe": ["verlassenes Haus"],
-         "suchbegriffe_englisch": [], "text_ki": "cloudflare"}
+         "suchbegriffe_englisch": [], "text_ki": "cloudflare", "lektorat": False}
     verlauf = {"wiki_benutzt": ["fiktion:Der Brunnen"]}
     ergebnis = geschichten.neue_geschichte(g, verlauf, chat=chat)
     assert ergebnis["merken"] == ["fiktion:Das Haus am See"] and ergebnis["quelle_art"] == "fiktion"

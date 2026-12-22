@@ -20,7 +20,7 @@ import time
 import requests
 
 from .einstellungen import EIGENE_TEXTE, KitFehler
-from .sprache import EN, WIKI, falsche_sprache, t
+from .sprache import INHALT, INHALT_DE, WIKI, ausgabesprache_regel, falsche_sprache, p, t
 
 WIKI_API = "https://{lang}.wikipedia.org/w/api.php"
 def _cf_oder_pollinations(nachrichten, modell):
@@ -54,7 +54,7 @@ HTTP.headers["User-Agent"] = "Insta-Autopilot/2.0 (Story-Reels aus Wikipedia)"
 def _sprache(schluessel):
     """'en:Mary Celeste' -> ('en', 'Mary Celeste'); ohne Präfix die Sprache des Kits."""
     lang, sep, titel = schluessel.partition(":")
-    return (lang, titel) if sep and lang in ("de", "en") else (WIKI, schluessel)
+    return (lang, titel) if sep and lang in ("de", "en", WIKI) else (WIKI, schluessel)
 
 
 def _praefix(lang):
@@ -366,15 +366,15 @@ IDEEN_EN = {
 
 
 def system_prompt(thema, quelle="wikipedia", szenen=6, beschreibung=""):
-    zusatz = t(f"Beschreibung des Accounts: {beschreibung}\n", f"Account description: {beschreibung}\n") \
+    zusatz = p(f"Beschreibung des Accounts: {beschreibung}\n", f"Account description: {beschreibung}\n") \
         if beschreibung else ""
-    b = BOGEN_EN if EN else BOGEN
+    b = BOGEN if INHALT_DE else BOGEN_EN
     bogen = b["wissen"] if quelle.startswith("wissen") else (
         b["nacherzaehlung"] if quelle.startswith("nacherzaehlung") else b["geschichte"])
-    regeln = QUELLEN_REGELN_EN if EN else QUELLEN_REGELN
-    text = (KOPF_EN if EN else KOPF).format(thema=thema, beschreibung=zusatz) + regeln[quelle] + FORMAT + (
-        REGELN_EN if EN else REGELN)
-    return text.replace("{szenen}", str(szenen)).replace("{bogen}", bogen)
+    regeln = QUELLEN_REGELN if INHALT_DE else QUELLEN_REGELN_EN
+    kopf = p(KOPF, KOPF_EN).format(thema=thema, beschreibung=zusatz)
+    text = kopf + p(regeln[quelle], regeln[quelle]) + FORMAT + p(REGELN, REGELN_EN) + ausgabesprache_regel()
+    return text.replace("{szenen}", str(szenen)).replace("{bogen}", p(bogen, bogen))
 
 
 def _anfuehrungszeichen_reparieren(text):
@@ -420,50 +420,50 @@ def _woerter(text):
 
 
 def englisch(text):
-    """True, wenn ein Satz in der falschen Sprache geschrieben ist (im deutschen Kit: englisch)."""
+    """True, wenn ein Satz in der falschen Sprache geschrieben ist (nicht in der Inhaltssprache)."""
     return falsche_sprache(text)
 
 
 def pruefen(skript, soll=6):
     """Liste von Problemen; leer = in Ordnung. Die Meldungen gehen als Korrekturwunsch an die KI zurück."""
-    p = []
+    probleme = []
     teile = [(skript.get("hook") or {}).get("text", "")] + [s.get("text", "") for s in skript.get("szenen") or []
                                                            if isinstance(s, dict)] + [skript.get("frage", "")]
     if any(englisch(x) for x in teile):
-        p.append(t("Teile sind auf Englisch. Schreibe ALLES auf Deutsch, jeden Satz, auch wenn die Quelle "
+        probleme.append(p("Teile sind auf Englisch. Schreibe ALLES auf Deutsch, jeden Satz, auch wenn die Quelle "
                    "englisch ist oder du auf Englisch nachdenkst",
                    "Parts are not in English. Write EVERYTHING in English, every sentence, even if the source "
                    "is in another language"))
     hook = skript.get("hook") or {}
     if not hook.get("text") or not hook.get("bild"):
-        p.append(t("hook braucht text und bild", "hook needs text and bild"))
+        probleme.append(p("hook braucht text und bild", "hook needs text and bild"))
     elif _woerter(hook["text"]) > 16:
-        p.append(t("hook ist zu lang (max. 14 Wörter)", "hook is too long (max. 14 words)"))
+        probleme.append(p("hook ist zu lang (max. 14 Wörter)", "hook is too long (max. 14 words)"))
     elif re.search(r"[.!?]\s+\*?[\wÄÖÜäöüß'-]+\*?[.!?]?$", hook["text"]):
-        p.append(t("hook: am Ende hängt ein einzelnes Wort, bitte nur der Satz",
+        probleme.append(p("hook: am Ende hängt ein einzelnes Wort, bitte nur der Satz",
                    "hook: a single word is dangling at the end, only the sentence please"))
     elif _woerter(hook["text"]) < 5:
-        p.append(t("hook ist zu kurz: ein ganzer, neugierig machender Satz mit 6 bis 14 Wörtern",
+        probleme.append(p("hook ist zu kurz: ein ganzer, neugierig machender Satz mit 6 bis 14 Wörtern",
                    "hook is too short: one complete, intriguing sentence with 6 to 14 words"))
     szenen = skript.get("szenen") or []
     if not max(3, soll - 1) <= len(szenen) <= soll + 2:
-        p.append(t(f"es müssen {soll} Szenen sein, nicht {len(szenen)}",
+        probleme.append(p(f"es müssen {soll} Szenen sein, nicht {len(szenen)}",
                    f"there must be {soll} scenes, not {len(szenen)}"))
     for i, s in enumerate(szenen, 1):
         if not isinstance(s, dict) or not s.get("text") or not s.get("bild"):
-            p.append(t(f"Szene {i} braucht text und bild", f"scene {i} needs text and bild"))
+            probleme.append(p(f"Szene {i} braucht text und bild", f"scene {i} needs text and bild"))
         elif not 9 <= _woerter(s["text"]) <= 24:
-            p.append(t(f"Szene {i} hat {_woerter(s['text'])} Wörter, nötig sind 12 bis 18",
+            probleme.append(p(f"Szene {i} hat {_woerter(s['text'])} Wörter, nötig sind 12 bis 18",
                        f"scene {i} has {_woerter(s['text'])} words, 12 to 18 are needed"))
         elif re.search(r"[.!?]\s+\*?[\wÄÖÜäöüß'-]+\*?[.!?]?$", s["text"]):
-            p.append(t(f"Szene {i}: am Ende hängt ein einzelnes Wort. Das Schlüsselwort im Satz mit *Sternchen* "
+            probleme.append(p(f"Szene {i}: am Ende hängt ein einzelnes Wort. Das Schlüsselwort im Satz mit *Sternchen* "
                        "markieren, nicht extra anhängen",
                        f"scene {i}: a single word is dangling at the end. Mark the keyword inside the sentence "
                        "with *asterisks*, do not append it"))
     frage = str(skript.get("frage", ""))
     if not frage.endswith("?") or _woerter(frage) > 10:
-        p.append(t("frage muss kurz sein und mit ? enden", "frage must be short and end with ?"))
-    return p
+        probleme.append(p("frage muss kurz sein und mit ? enden", "frage must be short and end with ?"))
+    return probleme
 
 
 def nur_ein_schluesselwort(t):
@@ -583,9 +583,9 @@ Antworte NUR mit JSON: {"falsch": [Nummern], "gruende": ["kurz je Nummer"]}"""
 def faktencheck(skript, quelltext, chat, modell):
     """Liste von Problemen (leer = alles durch die Quelle gedeckt)."""
     zeilen = [f"0: {skript['hook']['text']}"] + [f"{i}: {x['text']}" for i, x in enumerate(skript["szenen"], 1)]
-    nachrichten = [{"role": "system", "content": FAKTENCHECK_EN if EN else FAKTENCHECK},
-                   {"role": "user", "content": t("Quelltext:\n", "Source text:\n") + quelltext[:9000]
-                    + t("\n\nSkript:\n", "\n\nScript:\n") + "\n".join(zeilen)}]
+    nachrichten = [{"role": "system", "content": FAKTENCHECK if INHALT_DE else FAKTENCHECK_EN},
+                   {"role": "user", "content": p("Quelltext:\n", "Source text:\n") + quelltext[:9000]
+                    + p("\n\nSkript:\n", "\n\nScript:\n") + "\n".join(zeilen)}]
     try:
         daten = _json_aus(chat(nachrichten, modell))
     except KitFehler:
@@ -595,34 +595,34 @@ def faktencheck(skript, quelltext, chat, modell):
     falsch = [n for n in daten.get("falsch") or [] if isinstance(n, int) and 0 <= n <= len(skript["szenen"])]
     gruende = [str(x) for x in daten.get("gruende") or []]
     # "Szene N:" bleibt in beiden Sprachen gleich, weil skript_schreiben die Nummern daraus liest
-    return [f"Szene {n}: {gruende[i] if i < len(gruende) else t('nicht durch die Quelle gedeckt', 'not covered by the source')}"
+    return [f"Szene {n}: {gruende[i] if i < len(gruende) else p('nicht durch die Quelle gedeckt', 'not covered by the source')}"
             for i, n in enumerate(falsch)]
 
 
 def skript_schreiben(g, titel, text, chat=None, quelle="wikipedia"):
     """Gibt (skript, None) oder (None, Grund) zurück. Bei quelle="fiktion" ist text die Anregung."""
     fremd = _fremdsprachig(text)
-    hinweis = t(" Der Text ist englisch: schreibe trotzdem auf DEUTSCH und übersetze genau.",
+    hinweis = p(" Der Text ist in einer anderen Sprache: schreibe trotzdem auf DEUTSCH und übersetze genau.",
                 " The text is in another language: still write in ENGLISH and translate accurately.") if fremd else ""
     if quelle in ("fiktion", "wissen", "nacherzaehlung"):
         nutzer = text
     elif quelle == "eigene_quelle":
-        nutzer = t(f"Abschnitt aus der Quelle „{titel}“:", f'Section from the source "{titel}":') + hinweis \
+        nutzer = p(f"Abschnitt aus der Quelle „{titel}“:", f'Section from the source "{titel}":') + hinweis \
             + f"\n\n{text}"
     elif quelle == "wissen_text":
-        nutzer = t(f'Ungefähres Thema (darf frei angepasst werden): {titel}\n'
+        nutzer = p(f'Ungefähres Thema (darf frei angepasst werden): {titel}\n'
                    'Steht dazu nichts im Artikel, wähle einfach die staunenswertesten Fakten AUS DEM ARTIKEL '
                    f'und gib dem Reel einen passenden neuen "titel".\n\nArtikel:\n\n{text}',
                    f'Rough topic (may be adapted freely): {titel}\n'
                    'If the article says nothing about it, simply pick the most amazing facts FROM THE ARTICLE '
                    f'and give the Reel a fitting new "titel".{hinweis}\n\nArticle:\n\n{text}')
     elif quelle == "nacherzaehlung_text":
-        nutzer = t(f'Originaltext "{titel}":', f'Original text "{titel}":') + hinweis + f"\n\n{text}"
+        nutzer = p(f'Originaltext "{titel}":', f'Original text "{titel}":') + hinweis + f"\n\n{text}"
     elif quelle == "eigene_texte":
-        nutzer = t(f'Text des Nutzers "{titel}".', f'User\'s text "{titel}".') + f"{hinweis}\n\n{text}"
+        nutzer = p(f'Text des Nutzers "{titel}".', f'User\'s text "{titel}".') + f"{hinweis}\n\n{text}"
     else:
-        nutzer = t(f'Wikipedia-Artikel "{titel}".', f'Wikipedia article "{titel}".') + f"{hinweis}\n\n{text}"
-    nachrichten = [{"role": "system", "content": system_prompt(g["thema"] or t("Spannende Geschichten",
+        nutzer = p(f'Wikipedia-Artikel "{titel}".', f'Wikipedia article "{titel}".') + f"{hinweis}\n\n{text}"
+    nachrichten = [{"role": "system", "content": system_prompt(g["thema"] or p("Spannende Geschichten",
                                                                                "Fascinating stories"), quelle,
                                                                g.get("szenen", 6), g.get("beschreibung", ""))},
                    {"role": "user", "content": nutzer}]
@@ -652,7 +652,7 @@ def skript_schreiben(g, titel, text, chat=None, quelle="wikipedia"):
                     nochmal_gefragt = True
                     nachrichten = nachrichten[:2] + [
                         {"role": "assistant", "content": json.dumps(skript, ensure_ascii=False)},
-                        {"role": "user", "content": t(
+                        {"role": "user", "content": p(
                             "Dann wähle stattdessen die staunenswertesten Fakten, die IM ARTIKEL stehen und zum "
                             "Account passen, und gib dem Reel einen neuen passenden \"titel\". \"geeignet\": true. "
                             "Nur JSON.",
@@ -677,12 +677,18 @@ def skript_schreiben(g, titel, text, chat=None, quelle="wikipedia"):
                                   "verwenden: ", "These statements do not match the source text, use only facts "
                                   "from the text: ") + "; ".join(falsch)]
             if not probleme:
-                return aufraeumen(skript), None
+                skript = aufraeumen(skript)
+                if g.get("lektorat", True):
+                    from . import lektorat
+
+                    pruef_text = text if quelle in GEPRUEFTE_QUELLEN or quelle == "eigene_texte" else None
+                    skript = aufraeumen(lektorat.lektorieren(skript, chat, modell, pruef_text, g.get("szenen", 6)))
+                return skript, None
             fehler.append(f"{modell}: {'; '.join(probleme[:2])}")
             nachrichten = nachrichten[:2] + [
                 {"role": "assistant", "content": json.dumps(skript, ensure_ascii=False)},
-                {"role": "user", "content": t("Bitte korrigieren: ", "Please fix: ") + "; ".join(probleme)
-                 + t(". Nur JSON.", ". JSON only.")}]
+                {"role": "user", "content": p("Bitte korrigieren: ", "Please fix: ") + "; ".join(probleme)
+                 + p(". Nur JSON.", ". JSON only.")}]
     return None, t("KI-Fehler: ", "AI error: ") + " | ".join(fehler[-3:])
 
 
@@ -690,11 +696,15 @@ PASST_NICHT = t("passt nicht", "does not fit")
 
 
 def _fremdsprachig(text):
-    """True, wenn ein Quelltext überwiegend nicht in der Sprache des Kits ist."""
-    woerter = re.findall(r"[a-zäöüß]+", text[:3000].lower())
-    de = sum(w in ("und", "der", "die", "das", "ist", "nicht", "mit", "von", "sich") for w in woerter)
-    en = sum(w in ("the", "and", "was", "were", "is", "not", "with", "of", "which") for w in woerter)
-    return (de > en) if EN else (en > 3 * max(de, 1))
+    """True, wenn ein Quelltext überwiegend nicht in der Inhaltssprache ist (z.B. ein englischer Artikel)."""
+    from .sprache import FUNKTIONSWOERTER
+
+    woerter = re.findall(r"[^\W\d_]+", text[:3000].lower())
+    eigene = FUNKTIONSWOERTER[INHALT]
+    zaehlen = {code: sum(w in (menge - eigene) for w in woerter) for code, menge in FUNKTIONSWOERTER.items()
+               if code != INHALT}
+    eigen = sum(w in eigene for w in woerter)
+    return max(zaehlen.values()) > max(3, eigen)
 
 
 IDEEN = {
@@ -725,19 +735,19 @@ IDEEN = {
 
 def ideen(g, art, bisher, chat=None, n=8, zufall=random):
     """Lässt die KI passende Ideen vorschlagen (Artikel, Geschichten oder Themen). Liste von Dicts, ggf. leer."""
-    system = t("Du hilfst bei der Planung eines deutschsprachigen Instagram-Accounts.\n"
+    system = p("Du hilfst bei der Planung eines deutschsprachigen Instagram-Accounts.\n"
                f"Beschreibung des Accounts: {g.get('beschreibung') or g.get('thema')}\n"
                f"Thema: {g.get('thema', '')}\nAntworte NUR mit JSON.",
                "You help plan an English-language Instagram account.\n"
                f"Account description: {g.get('beschreibung') or g.get('thema')}\n"
                f"Topic: {g.get('thema', '')}\nAnswer ONLY with JSON. Keep the JSON keys exactly as requested.")
-    auftrag = (IDEEN_EN if EN else IDEEN)[art].format(n=n) + t(
+    auftrag = p(IDEEN[art], IDEEN_EN[art]).format(n=n) + p(
         " Die Beispiele zeigen nur die Form, nicht das Thema. JEDE Idee muss eindeutig zum Thema und zur "
         f"Beschreibung des Accounts passen: {g.get('beschreibung') or g.get('thema')}",
         " The examples only show the format, not the topic. EVERY idea must clearly fit the topic and description "
         f"of the account: {g.get('beschreibung') or g.get('thema')}")
     if bisher:
-        auftrag += t(" Diese gab es schon, schlage andere vor: ", " These were already used, suggest others: ") \
+        auftrag += p(" Diese gab es schon, schlage andere vor: ", " These were already used, suggest others: ") \
             + "; ".join(list(bisher)[-60:])
     nachrichten = [{"role": "system", "content": system}, {"role": "user", "content": auftrag}]
     if chat is None:
@@ -799,7 +809,7 @@ def _wissen(g, verlauf, http=HTTP, chat=None, zufall=random):
     bisher = _bisherige_titel(verlauf, "wissen:")
     vorschlaege = ideen(g, "wissen", bisher, chat, zufall=zufall)
     if not vorschlaege:
-        vorschlaege = [{"titel": zufall.choice(g["suchbegriffe"] or [g["thema"] or t("Tipps zum Thema",
+        vorschlaege = [{"titel": zufall.choice(g["suchbegriffe"] or [g["thema"] or p("Tipps zum Thema",
                                                                                       "Tips on the topic")])}]
     vorschlaege.sort(key=lambda i: 0 if (i.get("wikipedia") or i.get("reiseziel")) else 1)
     for idee in vorschlaege[:3]:
@@ -816,7 +826,7 @@ def _wissen(g, verlauf, http=HTTP, chat=None, zufall=random):
             skript, grund = skript_schreiben(g, titel, a[2][:9000], chat, quelle="wissen_text")
             quelle = a[1]
         else:
-            skript, grund = skript_schreiben(g, titel, t(f"Schreibe ein Wissens-Reel zum Thema: {titel}.",
+            skript, grund = skript_schreiben(g, titel, p(f"Schreibe ein Wissens-Reel zum Thema: {titel}.",
                                                          f"Write a knowledge Reel on the topic: {titel}."), chat,
                                              quelle="wissen")
             quelle = ""
@@ -902,8 +912,8 @@ def _nacherzaehlung(g, verlauf, chat=None, zufall=random):
             skript, grund = skript_schreiben(g, f"{titel} ({stelle})" if stelle else titel, text, chat,
                                              quelle="nacherzaehlung_text")
         else:
-            auftrag = t(f"Erzähle diese Geschichte nach: {titel}", f"Retell this story: {titel}") + (
-                t(f" (Herkunft: {stelle}).", f" (origin: {stelle}).") if stelle else ".")
+            auftrag = p(f"Erzähle diese Geschichte nach: {titel}", f"Retell this story: {titel}") + (
+                p(f" (Herkunft: {stelle}).", f" (origin: {stelle}).") if stelle else ".")
             skript, grund = skript_schreiben(g, titel, auftrag, chat, quelle="nacherzaehlung")
         if skript:
             skript.update(quelle_art="nacherzaehlung", quelle=stelle, titel=titel, merken=[f"erz:{titel}"],
@@ -955,10 +965,10 @@ def neue_geschichte(g, verlauf, http=HTTP, chat=None, zufall=random):
 def _fiktion(g, verlauf, chat=None, zufall=random):
     bisher = [m.removeprefix("fiktion:") for m in verlauf.get("wiki_benutzt", []) if m.startswith("fiktion:")]
     motiv = zufall.choice(g["suchbegriffe"] + g["suchbegriffe_englisch"] or [g["thema"]])
-    auftrag = t(f"Schreibe eine neue, frei erfundene Geschichte. Anregung: {motiv}.",
+    auftrag = p(f"Schreibe eine neue, frei erfundene Geschichte. Anregung: {motiv}.",
                 f"Write a new, completely fictional story. Inspiration: {motiv}.")
     if bisher:
-        auftrag += t(" Diese Geschichten gab es schon, schreibe etwas deutlich anderes: ",
+        auftrag += p(" Diese Geschichten gab es schon, schreibe etwas deutlich anderes: ",
                      " These stories were already used, write something clearly different: ") + "; ".join(bisher[-40:])
     skript, grund = skript_schreiben(g, "", auftrag, chat, quelle="fiktion")
     if not skript:

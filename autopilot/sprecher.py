@@ -1,11 +1,10 @@
 """Sprecher-Stimme.
 
-Deutsch: "killian" (Standard) ist eine Microsoft-Neural-Stimme über edge-tts: kostenlos, ohne Konto, braucht
-Internet. Fällt sie aus, spricht automatisch Thorsten (Piper, offline). Stimmen von Thorsten Müller
-(Thorsten-Voice, CC0: frei, auch kommerziell). "karlsson" stammt aus dem M-AILABS-Datensatz (Lizenz vor
-kommerzieller Nutzung selbst prüfen).
-Englisch: "andrew", "christopher", "guy", "brian" (US), "thomas" (GB), "emma", "ava" (US, weiblich),
-"sonia" (GB, weiblich) über edge-tts. Rückfall offline: Piper-Stimme "libritts" (LibriTTS-R, CC BY 4.0).
+Die natürlichen Stimmen (STIMMKATALOG unten) sind Microsoft-Neural-Stimmen über edge-tts: kostenlos, ohne Konto,
+brauchen Internet. Welche es gibt, hängt von der Inhaltssprache ab. Fällt die Online-Stimme aus, spricht
+automatisch eine Offline-Stimme (Piper) derselben Sprache.
+Deutsch zusätzlich offline: Thorsten (Thorsten-Voice, CC0: frei, auch kommerziell) und "karlsson"
+(M-AILABS, Lizenz vor kommerzieller Nutzung selbst prüfen).
 Piper und die Stimme werden erst geladen, wenn sie gebraucht werden.
 """
 import os
@@ -14,7 +13,7 @@ import sys
 import wave
 
 from .einstellungen import STIMMEN, KitFehler
-from .sprache import EN, t
+from .sprache import INHALT, c, t
 
 # Name in einstellungen.yml → (Piper-Modell, Sprechstil im Modell)
 SPRECHER = {
@@ -24,8 +23,21 @@ SPRECHER = {
     "thorsten_muede": ("de_DE-thorsten_emotional-medium", "sleepy"),
     "karlsson": ("de_DE-karlsson-low", None),
     "libritts": ("en_US-libritts_r-medium", None),
+    "piper_es": ("es_ES-davefx-medium", None),
+    "piper_fr": ("fr_FR-siwis-medium", None),
+    "piper_it": ("it_IT-riccardo-x_low", None),
+    "piper_pt": ("pt_BR-faber-medium", None),
+    "piper_nl": ("nl_BE-nathalie-medium", None),
+    "piper_pl": ("pl_PL-darkman-medium", None),
+    "piper_tr": ("tr_TR-dfki-medium", None),
 }
-RUECKFALL = "libritts" if EN else "thorsten"
+# Offline-Stimmen je Inhaltssprache (die erste ist der Rückfall, wenn die Online-Stimme ausfällt)
+PIPER_JE_SPRACHE = {
+    "de": ("thorsten", "thorsten_ruhig", "thorsten_fluestern", "thorsten_muede", "karlsson"),
+    "en": ("libritts",), "es": ("piper_es",), "fr": ("piper_fr",), "it": ("piper_it",), "pt": ("piper_pt",),
+    "nl": ("piper_nl",), "pl": ("piper_pl",), "tr": ("piper_tr",),
+}
+RUECKFALL = PIPER_JE_SPRACHE[INHALT][0]
 STIMME = SPRECHER[RUECKFALL][0]
 
 
@@ -68,19 +80,24 @@ RUHIG_WOERTER = ("ruhig", "nachdenklich", "poetisch", "calm", "reflective", "poe
 
 
 def sprecher_waehlen(wert, klang):
-    """'auto' = natürliche Microsoft-Stimme: Killian (Deutsch), Christopher bei düster bzw. Andrew (Englisch)."""
+    """Nur noch für ältere Einstellungen mit sprecher: "auto": die erste Stimme der Inhaltssprache
+    (Englisch bei düster: Christopher). Neue Einstellungen nennen die Stimme fest."""
     if wert != "auto":
         return wert
-    if EN:
-        return "christopher" if klang == "duester" else "andrew"
-    return "killian"
+    if INHALT == "en" and klang == "duester":
+        return "christopher"
+    return STANDARD_EDGE
 
 
 def erlaubte_sprecher():
-    if EN:
-        return ("auto", *EDGE_STIMMEN_EN, "libritts", "aus")
-    return ("auto", "killian", "conrad", "thorsten", "thorsten_ruhig", "thorsten_fluestern", "thorsten_muede",
-            "karlsson", "aus")
+    """Stimmen, die zur Inhaltssprache passen (plus "aus" und für alte Einstellungen "auto")."""
+    return ("auto", *STIMMKATALOG.get(INHALT, {}), *PIPER_JE_SPRACHE[INHALT], "aus")
+
+
+def stimmen_liste():
+    """[(Name, Beschreibung)] der Stimmen in der Inhaltssprache, für Meldungen und die Anleitung."""
+    aus = [(name, f"{info[1]}, {info[2]}") for name, info in STIMMKATALOG.get(INHALT, {}).items()]
+    return aus + [(name, t("offline", "offline")) for name in PIPER_JE_SPRACHE[INHALT]]
 
 
 def stimmung_waehlen(wert, stil=""):
@@ -111,15 +128,40 @@ def klang_anwenden(pfad, stimmung):
     os.remove(roh)
 
 
-# ---- Killian: Microsoft-Neural-Stimme über edge-tts (kostenlos, kein Konto, braucht Internet)
-EDGE_STIMMEN_DE = {"killian": "de-DE-KillianNeural", "conrad": "de-DE-ConradNeural"}
-EDGE_STIMMEN_EN = {
-    "andrew": "en-US-AndrewNeural", "christopher": "en-US-ChristopherNeural", "guy": "en-US-GuyNeural",
-    "brian": "en-US-BrianNeural", "thomas": "en-GB-ThomasNeural",
-    "emma": "en-US-EmmaNeural", "ava": "en-US-AvaNeural", "sonia": "en-GB-SoniaNeural",
+# ---- Natürliche Microsoft-Neural-Stimmen über edge-tts (kostenlos, kein Konto, braucht Internet)
+# Name in einstellungen.yml → (Stimme bei Microsoft, Geschlecht, Land/Region). Die erste je Sprache ist der Standard.
+STIMMKATALOG = {
+    "de": {"killian": ("de-DE-KillianNeural", "m", "DE"), "conrad": ("de-DE-ConradNeural", "m", "DE"),
+           "florian": ("de-DE-FlorianMultilingualNeural", "m", "DE"), "katja": ("de-DE-KatjaNeural", "w", "DE"),
+           "amala": ("de-DE-AmalaNeural", "w", "DE"), "seraphina": ("de-DE-SeraphinaMultilingualNeural", "w", "DE"),
+           "jonas": ("de-AT-JonasNeural", "m", "AT"), "ingrid": ("de-AT-IngridNeural", "w", "AT"),
+           "jan": ("de-CH-JanNeural", "m", "CH"), "leni": ("de-CH-LeniNeural", "w", "CH")},
+    "en": {"andrew": ("en-US-AndrewNeural", "m", "US"), "christopher": ("en-US-ChristopherNeural", "m", "US"),
+           "guy": ("en-US-GuyNeural", "m", "US"), "brian": ("en-US-BrianNeural", "m", "US"),
+           "thomas": ("en-GB-ThomasNeural", "m", "GB"), "ryan": ("en-GB-RyanNeural", "m", "GB"),
+           "emma": ("en-US-EmmaNeural", "w", "US"), "ava": ("en-US-AvaNeural", "w", "US"),
+           "sonia": ("en-GB-SoniaNeural", "w", "GB"), "natasha": ("en-AU-NatashaNeural", "w", "AU")},
+    "es": {"alvaro": ("es-ES-AlvaroNeural", "m", "ES"), "elvira": ("es-ES-ElviraNeural", "w", "ES"),
+           "jorge": ("es-MX-JorgeNeural", "m", "MX"), "dalia": ("es-MX-DaliaNeural", "w", "MX"),
+           "tomas": ("es-AR-TomasNeural", "m", "AR"), "elena": ("es-AR-ElenaNeural", "w", "AR"),
+           "gonzalo": ("es-CO-GonzaloNeural", "m", "CO"), "salome": ("es-CO-SalomeNeural", "w", "CO")},
+    "fr": {"henri": ("fr-FR-HenriNeural", "m", "FR"), "remy": ("fr-FR-RemyMultilingualNeural", "m", "FR"),
+           "denise": ("fr-FR-DeniseNeural", "w", "FR"), "eloise": ("fr-FR-EloiseNeural", "w", "FR"),
+           "vivienne": ("fr-FR-VivienneMultilingualNeural", "w", "FR"), "antoine": ("fr-CA-AntoineNeural", "m", "CA"),
+           "sylvie": ("fr-CA-SylvieNeural", "w", "CA")},
+    "it": {"diego": ("it-IT-DiegoNeural", "m", "IT"), "giuseppe": ("it-IT-GiuseppeMultilingualNeural", "m", "IT"),
+           "elsa": ("it-IT-ElsaNeural", "w", "IT"), "isabella": ("it-IT-IsabellaNeural", "w", "IT")},
+    "pt": {"antonio": ("pt-BR-AntonioNeural", "m", "BR"), "francisca": ("pt-BR-FranciscaNeural", "w", "BR"),
+           "thalita": ("pt-BR-ThalitaMultilingualNeural", "w", "BR"), "duarte": ("pt-PT-DuarteNeural", "m", "PT"),
+           "raquel": ("pt-PT-RaquelNeural", "w", "PT")},
+    "nl": {"maarten": ("nl-NL-MaartenNeural", "m", "NL"), "colette": ("nl-NL-ColetteNeural", "w", "NL"),
+           "fenna": ("nl-NL-FennaNeural", "w", "NL"), "arnaud": ("nl-BE-ArnaudNeural", "m", "BE"),
+           "dena": ("nl-BE-DenaNeural", "w", "BE")},
+    "pl": {"marek": ("pl-PL-MarekNeural", "m", "PL"), "zofia": ("pl-PL-ZofiaNeural", "w", "PL")},
+    "tr": {"ahmet": ("tr-TR-AhmetNeural", "m", "TR"), "emel": ("tr-TR-EmelNeural", "w", "TR")},
 }
-EDGE_STIMMEN = EDGE_STIMMEN_EN if EN else EDGE_STIMMEN_DE
-STANDARD_EDGE = "andrew" if EN else "killian"
+EDGE_STIMMEN = {name: info[0] for sprache in STIMMKATALOG.values() for name, info in sprache.items()}
+STANDARD_EDGE = next(iter(STIMMKATALOG[INHALT]))
 # Klang je Stimmung: Tempo und Tonhöhe direkt bei der Stimme, danach Feinschliff mit ffmpeg.
 #   duester: tiefe Erzählerstimme. Tonhöhe ca. 13 % tiefer bei gleichem Tempo, Bass, Hall.
 EDGE_KLANG = {
@@ -212,7 +254,7 @@ def erstellen(tempo=1.0, stimmung="neutral", name=STANDARD_EDGE):
             s.sprechen("Test.", os.path.join(STIMMEN, "_test.wav"))
             return s
         except Exception as e:  # noqa: BLE001  Rückfall statt Abbruch
-            print(t(f"Sprecher {name} nicht erreichbar ({e}), nehme Thorsten.",
+            print(t(f"Sprecher {name} nicht erreichbar ({e}), nehme die Offline-Stimme.",
                     f"Voice {name} not reachable ({e}), using the offline voice instead."))
             name = RUECKFALL
     return Sprecher(tempo, stimmung, name)
@@ -250,27 +292,34 @@ def wav_laenge(pfad):
         return w.getnframes() / float(w.getframerate())
 
 
-PROBE_TEXT = t("Um Mitternacht hörst du Schritte im leeren Sanatorium. "
+PROBE_TEXT = c("Um Mitternacht hörst du Schritte im leeren Sanatorium. "
                "Doch als du die Tür öffnest, ist der Flur voller Staub, ohne eine einzige Spur.",
                "At midnight you hear footsteps in the empty sanatorium. "
                "But when you open the door, the hallway is covered in dust, without a single footprint.")
-PROBEN = [  # (Dateiname, Sprecher, Klang)
-    ("1_killian_duester", "killian", "duester"),
-    ("2_killian_ruhig", "killian", "ruhig"),
-    ("3_killian_normal", "killian", "neutral"),
-    ("4_thorsten_fluestern", "thorsten_fluestern", "duester"),
-]
-if EN:
-    PROBEN = [
-        ("1_christopher_dark", "christopher", "duester"),
-        ("2_andrew_calm", "andrew", "ruhig"),
-        ("3_andrew_normal", "andrew", "neutral"),
-        ("4_guy_dark", "guy", "duester"),
-        ("5_thomas_normal", "thomas", "neutral"),
-        ("6_brian_normal", "brian", "neutral"),
-        ("7_emma_calm", "emma", "ruhig"),
-        ("8_sonia_normal", "sonia", "neutral"),
-    ]
+KLANG_NAMEN = {"neutral": t("normal", "normal"), "duester": t("duester", "dark"), "ruhig": t("ruhig", "calm")}
+
+
+def _proben():
+    """(Dateiname, Sprecher, Klang): jede Stimme der Inhaltssprache normal, dazu die ersten Stimmen
+    je Geschlecht düster und ruhig, und die Offline-Stimmen."""
+    proben, nr = [], 1
+    stimmen = STIMMKATALOG.get(INHALT, {})
+    for name in stimmen:
+        proben.append((f"{nr:02d}_{name}_{KLANG_NAMEN['neutral']}", name, "neutral"))
+        nr += 1
+    erste = [next((n for n, i in stimmen.items() if i[1] == g), None) for g in ("m", "w")]
+    for name in [n for n in erste if n]:
+        for klang in ("duester", "ruhig"):
+            proben.append((f"{nr:02d}_{name}_{KLANG_NAMEN[klang]}", name, klang))
+            nr += 1
+    for name in PIPER_JE_SPRACHE[INHALT]:
+        klang = "duester" if name == "thorsten_fluestern" else "neutral"
+        proben.append((f"{nr:02d}_{name}_offline", name, klang))
+        nr += 1
+    return proben
+
+
+PROBEN = _proben()
 
 
 def stimmproben(ordner):

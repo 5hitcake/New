@@ -258,7 +258,7 @@ def test_bildstil_auswahl_und_stilproben(tmp_path):
 
     cfg_datei = tmp_path / "e.yml"
     vorlage = f"{ROOT}/einstellungen.yml"
-    text = __import__("pathlib").Path(vorlage).read_text(encoding="utf-8").replace('bildstil: "auto"', 'bildstil: "anime"', 1)
+    text = __import__("pathlib").Path(vorlage).read_text(encoding="utf-8").replace('bildstil: "kino"', 'bildstil: "anime"', 1)
     text = text.replace('instagram_name: "dein_account_name"', 'instagram_name: "test"')
     text = text.replace('beschreibung: ""', 'beschreibung: "Katzen"', 1)
     cfg_datei.write_text(text, encoding="utf-8")

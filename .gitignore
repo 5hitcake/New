@@ -3,3 +3,6 @@ __pycache__/
 ausgabe/
 .DS_Store
 Thumbs.db
+.stimmen/
+.woerterbuch/
+dist/

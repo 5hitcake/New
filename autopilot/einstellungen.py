@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
 
-from .sprache import DATEINAME, EN, ordner
+from .sprache import DATEINAME, EN, INHALT, INHALT_UNBEKANNT, INHALTSSPRACHEN, ordner
 from .sprache import t as _t
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
@@ -44,7 +44,8 @@ SCHLUESSEL_EN = {
     "accent_color": "akzentfarbe", "mood": "stimmung", "scenes": "szenen", "voice": "sprecher",
     "speech_rate": "sprechtempo", "own_media": "eigene_medien", "per_reel": "pro_reel",
     "seconds_per_clip": "sekunden_pro_clip", "show_text": "text_einblenden", "ai_provider": "ki_anbieter",
-    "ai_text_model": "ki_textmodell",
+    "ai_text_model": "ki_textmodell", "content_language": "inhaltssprache", "music": "musik",
+    "closing_line": "abschluss", "proofreading": "lektorat", "image_check": "bildpruefung",
 }
 WERTE_EN = {
     "quotes": "zitate", "stories": "geschichten", "own_media": "eigene_medien", "file": "datei", "ai": "ki",
@@ -55,6 +56,7 @@ WERTE_EN = {
     "calm": "ruhig", "off": "aus", "photo": "foto", "cinematic": "kino", "watercolor": "aquarell",
     "oil_painting": "oelgemaelde", "sketch": "skizze", "flat": "flach",
     "mon": "mo", "tue": "di", "wed": "mi", "thu": "do", "fri": "fr", "sat": "sa", "sun": "so",
+    "rotate": "wechseln", "mood": "stimmung",
 }
 EN_TAGE = {"mo": "mon", "di": "tue", "mi": "wed", "do": "thu", "fr": "fri", "sa": "sat", "so": "sun"}
 
@@ -206,12 +208,23 @@ def pruefen(roh):
         verlaeufe.append((_farbe(paar[0], wo_v), _farbe(paar[1], wo_v)))
 
     cap = roh.get("caption") or {}
+    if int(cap.get("anzahl_hashtags", 5) or 0) > 5:
+        print(_t("Hinweis: Instagram erlaubt höchstens 5 Hashtags pro Post. caption → anzahl_hashtags wird auf 5 "
+                 "begrenzt.", "Note: Instagram allows at most 5 hashtags per post. caption → hashtag_count is "
+                 "limited to 5."))
     tags = roh.get("hashtags") or {}
     reel = roh.get("reel") or {}
     lautstaerke = float(reel.get("musik_lautstaerke", 0.3))
     if not 0 <= lautstaerke <= 1:
         raise KitFehler(_t("reel → musik_lautstaerke muss zwischen 0.0 und 1.0 liegen.",
                            "reel → music_volume must be between 0.0 and 1.0."))
+    musik = _musik_wahl(reel.get("musik", "stimmung"))
+    if roh.get("bildpruefung") is False:  # nur für Profis: KI-Bilder ungeprüft übernehmen
+        os.environ["KIT_BILDPRUEFUNG"] = "aus"
+    if INHALT_UNBEKANNT:
+        raise KitFehler(_t(f"inhaltssprache '{INHALT_UNBEKANNT}' gibt es nicht. Möglich: ",
+                           f"content_language '{INHALT_UNBEKANNT}' does not exist. Possible: ")
+                        + ", ".join(f"{k} ({v[1] if not EN else v[2]})" for k, v in INHALTSSPRACHEN.items()) + ".")
 
     art = _wert(roh.get("inhaltsart", "zitate"))
     if art not in INHALTSARTEN:
@@ -223,8 +236,13 @@ def pruefen(roh):
 
     erlaubt = erlaubte_sprecher()
     if sprecher not in erlaubt:
+        from .sprecher import EDGE_STIMMEN
+
+        fremd = _t(f" „{sprecher}“ spricht eine andere Sprache als deine Inhaltssprache.",
+                   f" \"{sprecher}\" speaks a different language than your content language.") \
+            if sprecher in EDGE_STIMMEN else ""
         raise KitFehler(_t("geschichten → sprecher muss einer von diesen sein: ",
-                           "stories → voice must be one of these: ") + _erlaubt(erlaubt) + ".")
+                           "stories → voice must be one of these: ") + _erlaubt(erlaubt) + "." + fremd)
     text_ki = _wert(g.get("text_ki", "cloudflare"))
     if text_ki not in ("cloudflare", "claude"):
         raise KitFehler(_t("geschichten → text_ki muss \"cloudflare\" oder \"claude\" sein.",
@@ -305,7 +323,7 @@ def pruefen(roh):
             "thema": str(g.get("thema", "")).strip(),
             "szenen": szenen,
             "suchbegriffe": [str(x) for x in g.get("suchbegriffe") or []],
-            "suchbegriffe_englisch": [] if EN else [str(x) for x in g.get("suchbegriffe_englisch") or []],
+            "suchbegriffe_englisch": [] if INHALT == "en" else [str(x) for x in g.get("suchbegriffe_englisch") or []],
             "startartikel": [str(x) for x in g.get("startartikel") or []],
             "bildstil": str(g.get("bildstil", "")).strip() or look_prompt,
             "bilder": _bilder_wahl(g.get("bilder", "ki")),
@@ -315,6 +333,8 @@ def pruefen(roh):
             "stimmung": stimmung,
             "text_ki": text_ki,
             "hashtags": [str(x) for x in g.get("hashtags") or []],
+            "abschluss": str(g.get("abschluss") or "").strip()[:80],
+            "lektorat": bool(g.get("lektorat", True)),
         },
         "texte": {
             "quelle": texte_quelle,
@@ -344,10 +364,13 @@ def pruefen(roh):
         "abdunkeln": float(abdunkeln),
         "farbverlaeufe": verlaeufe,
         "caption_vorlage": str(cap.get("vorlage", "{text}\n\n{hashtags}")),
-        "anzahl_hashtags": int(cap.get("anzahl_hashtags", 7)),
+        "anzahl_hashtags": min(5, int(cap.get("anzahl_hashtags", 5))),  # Instagram: höchstens 5
         "hashtags_allgemein": list(tags.get("allgemein") or []),
         "hashtags_kategorie": {str(k): list(v or []) for k, v in (tags.get("nach_kategorie") or {}).items()},
         "musik_lautstaerke": lautstaerke,
+        "musik": musik,
+        "bildpruefung": bool(roh.get("bildpruefung", True)),
+        "inhaltssprache": INHALT,
     }
 
 
@@ -375,6 +398,30 @@ KONTINGENT_HINWEIS = _t(
 
 def kontingent_leer(antwort_text):
     return "daily free allocation" in (antwort_text or "")
+
+
+def _musik_wahl(wert):
+    """reel → musik: "aus" (keine Musik), "wechseln" (alle Titel im Ordner musik der Reihe nach),
+    "stimmung" (passend zur Stimmung aus musik/duester, musik/ruhig oder musik/neutral, sonst musik) oder der
+    Dateiname eines Titels im Ordner musik (z.B. "ruhig.mp3": immer genau dieser)."""
+    roh = str(wert if wert is not None else "aus").strip()
+    w = _wert(roh) if roh.lower() in WERTE_EN or roh.lower() in ("aus", "wechseln", "stimmung", "keine", "none") \
+        else roh
+    if w in ("keine", "none", "false", ""):
+        w = "aus"
+    if w in ("aus", "wechseln", "stimmung"):
+        return w
+    pfad = os.path.join(MUSIK, w)
+    if not os.path.isfile(pfad):
+        vorhanden = sorted(os.path.relpath(os.path.join(d, f), MUSIK) for d, _, fs in os.walk(MUSIK) for f in fs
+                           if f.lower().endswith((".mp3", ".wav", ".m4a", ".aac")))
+        raise KitFehler(_t(f"reel → musik: Die Datei „{w}“ liegt nicht im Ordner musik. ",
+                           f"reel → music: The file \"{w}\" is not in the music folder. ")
+                        + (_t("Vorhanden: ", "Available: ") + ", ".join(vorhanden[:10]) if vorhanden else
+                           _t("Der Ordner ist leer. Lade erst einen Titel hoch oder schreibe \"aus\".",
+                              "The folder is empty. Upload a track first or write \"off\"."))
+                        + _t(" Oder: \"aus\", \"wechseln\", \"stimmung\".", " Or: \"off\", \"rotate\", \"mood\"."))
+    return w
 
 
 def _bilder_wahl(wert):

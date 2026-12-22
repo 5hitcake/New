@@ -12,7 +12,12 @@ import re
 from functools import lru_cache
 
 from .einstellungen import DATEN
-from .sprache import EN
+from .sprache import INHALT
+
+# Mitgeliefert: Lutherbibel 1912 (Deutsch) und World English Bible (Englisch), beide gemeinfrei.
+# Für andere Inhaltssprachen gibt es keine Bibelverse.
+VERFUEGBAR = INHALT in ("de", "en")
+EN = INHALT == "en"
 
 DATEI = os.path.join(DATEN, "web.json.gz" if EN else "luther1912.json.gz")
 UEBERSETZUNG = "WEB" if EN else "Luther 1912"
@@ -119,7 +124,7 @@ def stelle_lesen(stelle):
 
 
 def ist_stelle(text):
-    return stelle_lesen(text) is not None
+    return VERFUEGBAR and stelle_lesen(text) is not None
 
 
 def text(stelle, max_zeichen=9000):

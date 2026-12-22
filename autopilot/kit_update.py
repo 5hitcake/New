@@ -25,6 +25,8 @@ NIE_UEBERSCHREIBEN = (os.path.relpath(VERLAUF, ROOT).replace(os.sep, "/"),)
 DATEIEN = ("requirements.txt", "pyproject.toml", "README.md", "LIZENZ.md", "LICENSE.md", ".gitignore")
 # Nur Erklärdateien werden in deinen Ordnern aktualisiert, nie deine eigenen Dateien
 ERKLAER_NAMEN = ("LIESMICH.txt", "README.txt")
+# Neue Vorlagen in deinen Ordnern: kommen nur dazu, wenn es sie bei dir noch nicht gibt (nie überschrieben)
+NUR_WENN_NEU = ("aussprache.txt", "pronunciation.txt")
 WORKFLOW = os.path.join(".github", "workflows", "autopilot.yml")
 
 
@@ -90,6 +92,11 @@ def aktualisieren(root=ROOT, git=None):
                     continue
                 os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
                 shutil.copy2(os.path.join(pfad, d), os.path.join(root, rel))
+    neue_vorlagen = sorted(
+        os.path.relpath(os.path.join(d, f), quelle).replace(os.sep, "/")
+        for d, _, dateien in os.walk(quelle) for f in dateien
+        if f in NUR_WENN_NEU and not os.path.exists(os.path.join(root, os.path.relpath(os.path.join(d, f), quelle))))
+    erklaerungen = erklaerungen + neue_vorlagen
     for datei in DATEIEN + tuple(erklaerungen):
         if os.path.exists(os.path.join(quelle, datei)):
             os.makedirs(os.path.dirname(os.path.join(root, datei)) or root, exist_ok=True)

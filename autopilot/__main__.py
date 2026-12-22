@@ -93,9 +93,12 @@ def _hintergrund_fuer(cfg, verlauf, eintrag, stempel, hoch=False):
     if stil.startswith("ki"):
         from . import ki_bilder
 
+        from . import bildpruefung
+
         motiv = eintrag.get("bild") or cfg["bildmotiv"] or cfg["texte"]["thema"]
-        bild = ki_bilder.erzeugen(f"{motiv}, {cfg['bildstil'] or 'cinematic photo, soft light'}, "
-                                  f"{'vertical 9:16' if hoch else 'portrait 4:5'}, no text, no letters")
+        bild = bildpruefung.gepruefter_versuch(
+            ki_bilder.erzeugen, f"{motiv}, {cfg['bildstil'] or 'cinematic photo, soft light'}, "
+                                f"{'vertical 9:16' if hoch else 'portrait 4:5'}, no text, no letters", motiv, {"neu": 2})
         if bild is not None:
             datei = os.path.join(AUSGABE, f"hg_{stempel}{'_hoch' if hoch else ''}.png")
             bild.save(datei)
@@ -183,7 +186,10 @@ def erstellen(cfg, typ, verlauf=None, eintraege=None, sprecher_fabrik=None):
     stil = cfg["texte"]["stil"] or cfg.get("beschreibung", "")
     from .sprecher import stimmung_waehlen
 
-    musik = reel.musik_waehlen(stimmung=stimmung_waehlen(cfg["geschichten"]["stimmung"], stil))
+    musik = reel.musik_waehlen(stimmung=stimmung_waehlen(cfg["geschichten"]["stimmung"], stil), verlauf=verlauf,
+                               wahl=cfg.get("musik", "stimmung"))
+    if musik:
+        print(t(f"Musik: {os.path.relpath(musik, ROOT)}", f"Music: {os.path.relpath(musik, ROOT)}"))
     if art == "zitate":
         eintrag = sprueche.naechster_spruch(cfg, verlauf, "reel", eintraege)
         hg = _hintergrund_fuer(cfg, verlauf, eintrag, stempel, hoch=True)
@@ -325,6 +331,9 @@ def pruefen():
         fehler += 1
         zeilen.append(f"- ❌ {text}")
 
+    def hinweis(text):
+        zeilen.append(f"- 💡 {text}")
+
     try:
         cfg = laden()
         formate = [n for typ, n in (("bild", t("Bild-Posts", "image posts")), ("reel", NAMEN[cfg["inhaltsart"]]))
@@ -429,8 +438,47 @@ def pruefen():
             ok(t(f"{anzahl} Fotos/Videos im Ordner medien (reicht für {max(1, anzahl // n)} Reels ohne Wiederholung)",
                  f"{anzahl} photos/videos in the media folder (enough for {max(1, anzahl // n)} Reels without repeats)"))
     if cfg:
-        ok(t("Musik für Reels gefunden", "Music for Reels found") if reel.musik_waehlen()
-           else t("Keine Musik im Ordner musik: Reels ohne Musik", "No music in the music folder: Reels without music"))
+        from .sprache import SPRACHNAME
+
+        ok(t(f"Sprache der Posts: {SPRACHNAME}", f"Language of the posts: {SPRACHNAME}"))
+    if cfg and cfg["plan"]["reel"]["aktiv"]:
+        wahl = cfg["musik"]
+        titel = reel.musik_waehlen(stimmung=cfg["geschichten"]["stimmung"], wahl=wahl)
+        if wahl == "aus":
+            ok(t("Musik: aus (Reels ohne Musik)", "Music: off (Reels without music)"))
+        elif not titel:
+            hinweis(t("Musik: im Ordner musik liegt noch kein Titel, die Reels sind ohne Musik. Titel hochladen oder "
+                      "in einstellungen.yml reel → musik: \"aus\" eintragen",
+                      "Music: there is no track in the music folder yet, the Reels have no music. Upload a track or "
+                      "set reel → music: \"off\" in einstellungen.yml"))
+        elif wahl == "wechseln":
+            n = sum(1 for _, _, fs in os.walk(reel.MUSIK) for f in fs if f.lower().endswith(reel.MUSIKENDUNGEN))
+            ok(t(f"Musik: {n} Titel aus dem Ordner musik, der Reihe nach", f"Music: {n} tracks from the music folder, "
+                 "in order"))
+        elif wahl == "stimmung":
+            ok(t(f"Musik: passend zur Stimmung, z.B. {os.path.basename(titel)}",
+                 f"Music: matching the mood, e.g. {os.path.basename(titel)}"))
+        else:
+            ok(t(f"Musik: immer {wahl}", f"Music: always {wahl}"))
+    if art == "geschichten":
+        from . import sprecher as sprecher_modul
+
+        g = cfg["geschichten"]
+        if g["sprecher"] == "aus":
+            ok(t("Sprecher: aus (nur Untertitel und Musik)", "Voice: off (only subtitles and music)"))
+        elif g["sprecher"] == "auto":
+            hinweis(t(f"Sprecher: \"auto\" nimmt {sprecher_modul.STANDARD_EDGE}. Besser selbst wählen: Aktion "
+                      "stimmproben starten, anhören und in einstellungen.yml unter geschichten → sprecher eintragen",
+                      f"Voice: \"auto\" uses {sprecher_modul.STANDARD_EDGE}. Better choose yourself: run the action "
+                      "voice-samples, listen and enter it under stories → voice in einstellungen.yml"))
+        else:
+            ok(t(f"Sprecher: {g['sprecher']}, Klang „{g['stimmung']}“, Tempo {g['sprechtempo']}",
+                 f"Voice: {g['sprecher']}, sound \"{g['stimmung']}\", speed {g['sprechtempo']}"))
+        ok(t("Qualität: jedes KI-Bild wird geprüft und bei Fehlern neu erzeugt" if cfg["bildpruefung"]
+             else "Qualität: Bildprüfung ausgeschaltet",
+             "Quality: every AI image is checked and recreated if faulty" if cfg["bildpruefung"]
+             else "Quality: image check switched off")
+           + (t(", jedes Skript geht durchs Lektorat", ", every script is proofread") if g["lektorat"] else ""))
 
     repo = os.environ.get("GITHUB_REPOSITORY")
     if repo:
@@ -486,6 +534,9 @@ def pruefen():
             ok("Story: " + {"beidem": t("zu jedem Post des Tages", "with every post of the day"),
                              "bild": t("nur an Bild-Tagen", "only on image days"),
                              "reel": t("nur an Reel-Tagen", "only on Reel days")}[cfg["plan"]["story"]["bei"]])
+        if cfg["plan"]["bild"]["aktiv"] or cfg["plan"]["reel"]["aktiv"]:
+            ok(t("Posts werden bis zu 3 Stunden vor der Postzeit erstellt und pünktlich veröffentlicht",
+                 "Posts are created up to 3 hours before posting time and published on time"))
         if not cfg["plan"]["bild"]["aktiv"] and not cfg["plan"]["reel"]["aktiv"]:
             schlecht(t("Im Zeitplan ist weder Bild noch Reel aktiv: es wird nichts gepostet",
                        "Neither image nor Reel is active in the schedule: nothing will be posted"))
@@ -533,14 +584,35 @@ def _git(*args, cwd=ROOT, check=True):
     return subprocess.run(["git", *args], cwd=cwd, check=check, capture_output=True, text=True)
 
 
+def _vorrat_dateien():
+    """Dateinamen der vorbereiteten, noch nicht geposteten Posts von heute (müssen im Branch "media" bleiben)."""
+    namen = set()
+    for eintrag in (inhalte.verlauf_laden().get("vorrat") or {}).values():
+        post = eintrag.get("post") or {}
+        for schluessel in ("datei", "titelbild"):
+            if post.get(schluessel):
+                namen.add(os.path.basename(post[schluessel]))
+    return namen
+
+
 def medien_bereitstellen():
     """Legt die fertigen Dateien in den Branch "media", den Instagram öffentlich abrufen kann.
-    Der Branch wird jedes Mal ersetzt, damit das Repository klein bleibt."""
+    Der Branch wird jedes Mal ersetzt, damit das Repository klein bleibt. Dateien vorbereiteter Posts,
+    die noch nicht veröffentlicht sind, werden übernommen."""
     repo, token = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_TOKEN")
     if not repo or not token:
         raise KitFehler(t("GITHUB_REPOSITORY/GITHUB_TOKEN fehlen (läuft das außerhalb von GitHub?).",
                           "GITHUB_REPOSITORY/GITHUB_TOKEN are missing (is this running outside GitHub?)."))
     ordner = tempfile.mkdtemp(prefix="media_")
+    behalten = _vorrat_dateien() - set(os.listdir(AUSGABE) if os.path.isdir(AUSGABE) else [])
+    if behalten:
+        alt = tempfile.mkdtemp(prefix="media_alt_")
+        geklont = _git("clone", "-q", "--depth", "1", "--branch", "media",
+                       f"https://x-access-token:{token}@github.com/{repo}.git", alt, check=False)
+        if geklont.returncode == 0:
+            for name in behalten:
+                if os.path.exists(os.path.join(alt, name)):
+                    shutil.copy(os.path.join(alt, name), ordner)
     for datei in os.listdir(AUSGABE):
         if datei.lower().endswith((".jpg", ".mp4", ".m4a")):
             shutil.copy(os.path.join(AUSGABE, datei), ordner)
@@ -569,6 +641,47 @@ def verlauf_sichern():
 
 
 # ---------------------------------------------------------------- lauf
+
+def vorrat_erstellen(cfg, verlauf, typen, bereitstellen):
+    """Erstellt Posts einige Stunden vor ihrer Postzeit und merkt sie im Verlauf ("vorrat"). Zur Postzeit
+    werden sie nur noch veröffentlicht. Klappt das Erstellen nicht, versucht es der nächste Lauf erneut, und
+    zur Postzeit wird notfalls direkt erstellt."""
+    heute = _jetzt(cfg).date().isoformat()
+    fertig = {}
+    try:
+        mit_profil(cfg, verlauf)
+        for typ in typen:
+            try:
+                post = erstellen(cfg, typ, verlauf)
+                post["erstellt"] = _jetzt(cfg).strftime("%H:%M")
+                fertig[typ] = post
+            except KitFehler as exc:
+                print(f"::warning::{exc}")
+                _zusammenfassung(t(f"⚠️ {typ} vorbereiten: {exc} (nächster Lauf versucht es erneut)",
+                                   f"⚠️ preparing {typ}: {exc} (the next run tries again)"))
+                if typ in ("bild", "reel"):
+                    break  # die Story braucht den Haupt-Post
+        if fertig:
+            gespeichert = inhalte.verlauf_laden()
+            for k in ("wiki_abgelehnt", "profil", "fotos_benutzt", "musik_nr"):
+                if k in verlauf:
+                    gespeichert[k] = verlauf[k]
+            gespeichert["vorrat"] = {k: v for k, v in (gespeichert.get("vorrat") or {}).items()
+                                     if v.get("datum") == heute}
+            gespeichert["vorrat"].update({k: {"datum": heute, "post": v} for k, v in fertig.items()})
+            inhalte.verlauf_speichern(gespeichert)
+            bereitstellen()
+            for typ, post in fertig.items():
+                print(t(f"✅ {TYP_NAME.get(typ, typ)} vorbereitet, wird zur Postzeit veröffentlicht: ",
+                        f"✅ {TYP_NAME.get(typ, typ)} prepared, will be published at posting time: ")
+                      + post["text"][:80])
+                _zusammenfassung(t(f"🕒 **{TYP_NAME.get(typ, typ)}** vorbereitet: ",
+                                   f"🕒 **{TYP_NAME.get(typ, typ)}** prepared: ") + post["text"][:120])
+    except KitFehler as exc:
+        print(f"::warning::{exc}")
+    # Kein rotes X, solange noch Zeit bleibt: der nächste Lauf versucht es erneut, zur Postzeit notfalls direkt.
+    return 0
+
 
 def kit_aktualisieren():
     from . import kit_update
@@ -648,8 +761,10 @@ def lauf(aktion, bereitstellen=None):
     jetzt = _jetzt(cfg)
     haupt = haupt_heute(cfg, jetzt)
     nur_story = aktion == "jetzt-story-posten"
+    vorbereiten = []
     if aktion == "automatisch":
         typen = inhalte.faellig(cfg, verlauf, _jetzt(cfg))
+        vorbereiten = inhalte.bald_faellig(cfg, verlauf, _jetzt(cfg))
         token = (not instagram.ist_systemnutzer_token(os.environ.get("IG_ACCESS_TOKEN", "").strip())
                  and inhalte.token_faellig(verlauf, _jetzt(cfg).date()))
         inhalte.verlauf_speichern(verlauf)
@@ -660,6 +775,10 @@ def lauf(aktion, bereitstellen=None):
         typen, token = ([haupt, "story"] if haupt == "reel" and cfg["inhaltsart"] != "zitate" else ["story"]), False
     else:
         typen, token = [], aktion == "token-erneuern"
+    if vorbereiten and not typen:
+        fehler = vorrat_erstellen(cfg, verlauf, vorbereiten, bereitstellen)
+        verlauf_sichern()
+        return fehler
     if not typen and not token:
         print(t("Gerade ist nichts dran. Der nächste Lauf prüft in einer Stunde wieder.",
                 "Nothing is due right now. The next run checks again in an hour."))
@@ -670,7 +789,16 @@ def lauf(aktion, bereitstellen=None):
     try:
         mit_profil(cfg, verlauf)
         erzeugt = []
+        heute = _jetzt(cfg).date().isoformat()
+        vorrat = {k: v["post"] for k, v in (verlauf.get("vorrat") or {}).items()
+                  if v.get("datum") == heute and v.get("post")} if aktion == "automatisch" else {}
         for typ in typen:
+            if typ in vorrat:  # schon vor der Postzeit erstellt: nur noch veröffentlichen
+                _schreiben(vorrat[typ])
+                print(t(f"{TYP_NAME.get(typ, typ)}: vorbereitet um {vorrat[typ].get('erstellt', '?')}",
+                        f"{TYP_NAME.get(typ, typ)}: prepared at {vorrat[typ].get('erstellt', '?')}"))
+                erzeugt.append(typ)
+                continue
             try:
                 erstellen(cfg, typ, verlauf)
                 erzeugt.append(typ)
@@ -678,17 +806,21 @@ def lauf(aktion, bereitstellen=None):
                 print(f"::error::{exc}")
                 _zusammenfassung(f"❌ {typ}: {exc}")
                 fehler = 1
-        merken = {k: verlauf[k] for k in ("wiki_abgelehnt", "profil", "fotos_benutzt") if k in verlauf}
+        merken = {k: verlauf[k] for k in ("wiki_abgelehnt", "profil", "fotos_benutzt", "musik_nr") if k in verlauf}
         if merken:  # z.B. ungeeignete Artikel nicht jeden Tag erneut prüfen
             gespeichert = inhalte.verlauf_laden()
             gespeichert.update(merken)
             inhalte.verlauf_speichern(gespeichert)
         posten_liste = [x for x in erzeugt if not (nur_story and x == "reel" and haupt == "reel")]
-        if posten_liste:
+        if any(x not in vorrat for x in posten_liste):
             bereitstellen()
         for typ in posten_liste:
             try:
                 posten(cfg, typ)
+                if typ in vorrat:
+                    gespeichert = inhalte.verlauf_laden()
+                    (gespeichert.get("vorrat") or {}).pop(typ, None)
+                    inhalte.verlauf_speichern(gespeichert)
             except KitFehler as exc:
                 print(f"::error::{exc}")
                 _zusammenfassung(f"❌ {typ}: {exc}")

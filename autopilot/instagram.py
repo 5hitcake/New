@@ -151,7 +151,10 @@ def oeffentliche_url(datei, branch="media"):
 
 
 def _container(uid, token, post, url):
+    from .inhalte import hashtags_begrenzen
+
     daten = {"access_token": token}
+    post = dict(post, caption=hashtags_begrenzen(post.get("caption") or ""))
     if post["typ"] == "reel":
         daten.update(media_type="REELS", video_url=url, caption=post["caption"])
     elif post["typ"] == "story":

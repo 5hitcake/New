@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import random
+import re
 from datetime import date, datetime, timedelta
 
 from .einstellungen import POSTS_CSV, VERLAUF, KitFehler
@@ -124,6 +125,22 @@ def faellig(cfg, verlauf, jetzt=None):
     return typen
 
 
+VORLAUF = timedelta(hours=3)  # so lange vor der Postzeit wird erstellt, damit Zeit für neue Versuche bleibt
+
+
+def bald_faellig(cfg, verlauf, jetzt=None, vorlauf=VORLAUF):
+    """Post-Typen, die heute in den nächsten `vorlauf` Stunden dran sind und noch nicht vorbereitet wurden.
+    Sie werden schon jetzt erstellt (inkl. Story zum Haupt-Post) und zur Postzeit nur noch veröffentlicht."""
+    jetzt = jetzt or datetime.now(cfg["zeitzone"])
+    spaeter = jetzt + vorlauf
+    if spaeter.date() != jetzt.date():  # Postzeit kurz nach Mitternacht: nur bis Tagesende vorbereiten
+        spaeter = jetzt.replace(hour=23, minute=59)
+    heute = jetzt.date().isoformat()
+    vorrat = {k for k, v in (verlauf.get("vorrat") or {}).items() if v.get("datum") == heute}
+    schon = set(faellig(cfg, verlauf, jetzt))  # ist ohnehin jetzt dran
+    return [x for x in faellig(cfg, verlauf, spaeter) if x not in vorrat and x not in schon]
+
+
 def token_faellig(verlauf, heute):
     """Alle 7 Tage. Beim allerersten Lauf nur merken: Instagram verlängert erst Tokens,
     die älter als 24 Stunden sind."""
@@ -136,10 +153,29 @@ def token_faellig(verlauf, heute):
 
 # ---------------------------------------------------------------- Caption
 
+MAX_HASHTAGS = 5  # Instagram erlaubt seit Dezember 2025 höchstens 5 Hashtags pro Post und Reel
+
+
+def hashtags_begrenzen(caption, anzahl=MAX_HASHTAGS):
+    """Lässt nur die ersten 5 Hashtags stehen (z.B. wenn eine eigene Caption-Vorlage mehr enthält)."""
+    gesehen = []
+
+    def ersetzen(m):
+        tag = m.group(0)
+        if tag.lower() in gesehen or len(gesehen) >= anzahl:
+            return ""
+        gesehen.append(tag.lower())
+        return tag
+
+    text = re.sub(r"(?<![\w&])#[^\s#]+", ersetzen, caption)
+    text = re.sub(r"[ \t]{2,}", " ", text)
+    return re.sub(r"[ \t]+\n", "\n", text).strip()
+
+
 def caption_bauen(cfg, eintrag, zufall=random):
     eigene = eintrag.get("hashtags") or cfg["hashtags_kategorie"].get(eintrag.get("kategorie", ""), [])
     allgemein = [x for x in cfg["hashtags_allgemein"] if x not in eigene]
-    anzahl = max(0, cfg["anzahl_hashtags"])
+    anzahl = max(0, min(MAX_HASHTAGS, cfg["anzahl_hashtags"]))
     aus_kategorie = zufall.sample(eigene, min(len(eigene), (anzahl + 1) // 2))
     rest = zufall.sample(allgemein, min(len(allgemein), anzahl - len(aus_kategorie)))
     tags = aus_kategorie + rest
@@ -150,4 +186,4 @@ def caption_bauen(cfg, eintrag, zufall=random):
     text = text.replace("{hashtags}", " ".join(tags))
     while "\n\n\n" in text:  # leere Autor-Zeile nicht als Lücke stehen lassen
         text = text.replace("\n\n\n", "\n\n")
-    return text.strip()[:2200]
+    return hashtags_begrenzen(text.strip())[:2200]

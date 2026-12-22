@@ -1,0 +1,13 @@
+# ============================================================
+#  Aussprache-Liste (nur für Reels mit Sprecher)
+#
+#  Spricht der Sprecher einen Namen oder ein Wort falsch aus, trag es hier ein:
+#  links das Wort wie im Untertitel, rechts, wie es klingen soll.
+#  Geändert wird nur die Stimme. Im Bild und in der Caption bleibt die richtige Schreibweise.
+#  Zeilen mit # am Anfang sind Erklärungen.
+#
+#  Beispiele (ohne # davor gelten sie):
+#  Tyr = Tür
+#  Worcestershire = Wustersher
+#  Bärtierchen = Bär-tierchen
+# ============================================================

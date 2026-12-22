@@ -7,9 +7,9 @@ import tempfile
 
 from PIL import Image
 
-from . import design, ki_bilder, video
+from . import aussprache, bildpruefung, design, ki_bilder, video
 from .einstellungen import MEDIEN
-from .sprache import EN, t
+from .sprache import c, t
 
 BILDENDUNGEN = (".jpg", ".jpeg", ".png", ".webp", ".heic")
 
@@ -19,6 +19,7 @@ try:  # iPhone-Fotos (HEIC) lesen können
     register_heif_opener()
 except ImportError:  # pragma: no cover
     pass
+MAX_HASHTAGS = 5  # Instagram erlaubt seit Dezember 2025 höchstens 5 Hashtags pro Post
 PAUSE = 0.35  # kurze Pause nach jedem gesprochenen Satz
 
 
@@ -36,12 +37,15 @@ def _titelbild(hintergrund_png, text_ebene, ziel):
 
 def segmente(cfg, skript):
     name = cfg["name_im_bild"] or f"@{cfg['instagram_name']}"
+    abschluss = str((cfg.get("geschichten") or {}).get("abschluss") or "").strip()
     teile = [{"text": skript["hook"]["text"], "bild": 0, "gross": True}]
     teile += [{"text": s["text"], "bild": i + 1, "gross": False} for i, s in enumerate(skript["szenen"])]
+    gesprochen = skript["frage"].replace("*", "") + c(" Schreib es in die Kommentare.", " Tell me in the comments.")
+    if abschluss:  # eigener Schlusssatz, z.B. "Folge uns für mehr Geschichten aus dem Norden": wird auch gesprochen
+        gesprochen += " " + abschluss.rstrip(".!") + "."
     teile.append({"text": skript["frage"], "bild": 0, "gross": True,
-                  "unterzeile": t(f"Folge {name} für mehr", f"Follow {name} for more"),
-                  "sprechen": skript["frage"].replace("*", "") + t(" Schreib es in die Kommentare.",
-                                                                   " Tell me in the comments.")})
+                  "unterzeile": abschluss or c("Folge {name} für mehr", "Follow {name} for more", name=name),
+                  "sprechen": gesprochen})
     return teile
 
 
@@ -50,15 +54,17 @@ def eigene_fotos():
     return [os.path.join(MEDIEN, f) for f in eigene_medien_liste() if f.lower().endswith(BILDENDUNGEN)]
 
 
-def _bildquelle(wahl, zufall=random):
-    """Bilder für Sprecher-Reels: "ki", "eigene" (Fotos aus medien) oder "gemischt" (abwechselnd)."""
+def _bildquelle(wahl, zufall=random, ki=None):
+    """Bilder für Sprecher-Reels: "ki", "eigene" (Fotos aus medien) oder "gemischt" (abwechselnd).
+    ki: Funktion für KI-Bilder (Standard: ki_bilder.erzeugen, im Reel mit Bildprüfung)."""
+    ki = ki or ki_bilder.erzeugen
     if wahl == "ki":
-        return ki_bilder.erzeugen
+        return ki
     fotos = eigene_fotos()
     if not fotos:
         print(t("Hinweis: geschichten → bilder will eigene Fotos, aber im Ordner medien liegen keine. Nehme KI-Bilder.",
                 "Note: stories → images wants your own photos, but the media folder has none. Using AI images."))
-        return ki_bilder.erzeugen
+        return ki
     zufall.shuffle(fotos)
     zaehler = {"n": 0}
 
@@ -68,7 +74,7 @@ def _bildquelle(wahl, zufall=random):
         i = zaehler["n"]
         zaehler["n"] += 1
         if wahl == "gemischt" and i % 2 == 1:
-            return ki_bilder.erzeugen(prompt)
+            return ki(prompt)
         with Image.open(fotos[i % len(fotos)]) as bild:
             return ImageOps.exif_transpose(bild).convert("RGB")
 
@@ -80,7 +86,7 @@ def _sprechen(teile, sprecher, arbeit):
     for i, teil in enumerate(teile):
         if sprecher:
             wav = os.path.join(arbeit, f"stimme_{i}.wav")
-            d = sprecher.sprechen(teil.get("sprechen", teil["text"]), wav) + PAUSE
+            d = sprecher.sprechen(aussprache.anwenden(teil.get("sprechen", teil["text"])), wav) + PAUSE
             stimmen.append(wav)
         else:
             d = lesezeit(teil["text"])
@@ -106,13 +112,21 @@ def sprechen_mit_ersatz(teile, sprecher, arbeit):
 def geschichten_reel(cfg, skript, ziel, musik=None, sprecher=None, bild_quelle=None, zufall=random):
     """Baut das Reel. Gibt (dauer, titelbild_jpg, bildquellen) zurück."""
     g = cfg["geschichten"]
-    bild_quelle = bild_quelle or _bildquelle(g.get("bilder", "ki"), zufall)
+    prompts = [skript["hook"]["bild"]] + [s["bild"] for s in skript["szenen"]]
+    # Jedes KI-Bild wird geprüft (bildpruefung.py). Ersatzbilder: höchstens so viele, wie das Reel Bilder hat,
+    # damit das kostenlose Tageskontingent für den Rest reicht.
+    budget, szene = {"neu": len(prompts)}, {"text": "", "nr": 0}
+
+    def ki_geprueft(prompt):
+        return bildpruefung.gepruefter_versuch(ki_bilder.erzeugen, prompt, szene["text"], budget, szene["nr"])
+
+    bild_quelle = bild_quelle or _bildquelle(g.get("bilder", "ki"), zufall, ki=ki_geprueft)
     video.ffmpeg_bereit()
     arbeit = tempfile.mkdtemp(prefix="reel_")
     try:
-        prompts = [skript["hook"]["bild"]] + [s["bild"] for s in skript["szenen"]]
         bilder, quellen = [], []
         for i, prompt in enumerate(prompts):
+            szene.update(text=prompt, nr=i)
             bild = bild_quelle(f"{prompt}, {g['bildstil'] or 'cinematic painting, dramatic light'}, vertical 9:16, no text")
             if bild is None:
                 bild = design.hintergrund(cfg, f"verlauf:{zufall.randrange(len(cfg['farbverlaeufe']))}", design.HOCH)
@@ -141,6 +155,16 @@ def geschichten_reel(cfg, skript, ziel, musik=None, sprecher=None, bild_quelle=N
         stumm = os.path.join(arbeit, "stumm.mp4")
         video.zusammenfuegen(clips, dauern, stumm)
         stimme = None
+        if quellen.count("farbverlauf") > max(1, len(quellen) // 3):
+            # Lieber nicht posten als ein Reel voller leerer Farbflächen (z.B. Bild-KI-Kontingent leer)
+            from .einstellungen import KitFehler
+
+            raise KitFehler(t(f"{quellen.count('farbverlauf')} von {len(quellen)} Bildern konnten nicht erzeugt "
+                              "werden (meist ist das Tageskontingent der Bild-KI aufgebraucht). Das Reel wird nicht "
+                              "gepostet, der nächste Lauf versucht es erneut.",
+                              f"{quellen.count('farbverlauf')} of {len(quellen)} images could not be created (usually "
+                              "the image AI's daily allowance is used up). The Reel is not posted, the next run "
+                              "tries again."))
         if sprecher:
             stimme = os.path.join(arbeit, "stimme.wav")
             video.tonspur(stimmen, dauern, stimme)
@@ -152,23 +176,14 @@ def geschichten_reel(cfg, skript, ziel, musik=None, sprecher=None, bild_quelle=N
 
 
 HERKUNFT = {
-    "eigene_quellen": "Quelle: {quelle}. Bilder KI-generiert.",
-    "wissen": "Bilder KI-generiert.",
-    "nacherzaehlung": "Nacherzählt nach {quelle}. Bilder KI-generiert.",
-    "wikipedia": "Quelle: Wikipedia ({titel}). Bilder KI-generiert.",
-    "fiktion": "Fiktive Geschichte, frei erfunden. Bilder KI-generiert.",
-    "eigene_texte": "Bilder KI-generiert.",
+    "eigene_quellen": c("Quelle: {quelle}. Bilder KI-generiert.", "Source: {quelle}. Images AI-generated."),
+    "wissen": c("Bilder KI-generiert.", "Images AI-generated."),
+    "nacherzaehlung": c("Nacherzählt nach {quelle}. Bilder KI-generiert.", "Retold from {quelle}. Images AI-generated."),
+    "wikipedia": c("Quelle: Wikipedia ({titel}). Bilder KI-generiert.", "Source: Wikipedia ({titel}). Images AI-generated."),
+    "fiktion": c("Fiktive Geschichte, frei erfunden. Bilder KI-generiert.", "Fictional story, made up. Images AI-generated."),
+    "eigene_texte": c("Bilder KI-generiert.", "Images AI-generated."),
 }
-if EN:
-    HERKUNFT = {
-        "eigene_quellen": "Source: {quelle}. Images AI-generated.",
-        "wissen": "Images AI-generated.",
-        "nacherzaehlung": "Retold from {quelle}. Images AI-generated.",
-        "wikipedia": "Source: Wikipedia ({titel}). Images AI-generated.",
-        "fiktion": "Fictional story, made up. Images AI-generated.",
-        "eigene_texte": "Images AI-generated.",
-    }
-KI_BILDER = t("Bilder KI-generiert.", "Images AI-generated.")
+KI_BILDER = c("Bilder KI-generiert.", "Images AI-generated.")
 
 
 def _herkunft(skript):
@@ -177,26 +192,29 @@ def _herkunft(skript):
         q = skript.get("quelle") or ""
         if skript.get("quelle_projekt") == "wikipedia" and skript.get("quelle_artikel"):
             herkunft = f"{q}, " if q and q.lower() not in skript.get("titel", "").lower() else ""
-            return t(f"Nacherzählt ({herkunft}Inhalt nach Wikipedia: {skript['quelle_artikel']}). ",
-                     f"Retold ({herkunft}plot from Wikipedia: {skript['quelle_artikel']}). ") + KI_BILDER
+            return c("Nacherzählt ({herkunft}Inhalt nach Wikipedia: {artikel}). ",
+                     "Retold ({herkunft}plot from Wikipedia: {artikel}). ", herkunft=herkunft,
+                     artikel=skript["quelle_artikel"]) + KI_BILDER
         if skript.get("quelle_projekt") == "wikisource":
             zusatz = q if q and q.lower() not in skript.get("titel", "").lower() else skript.get("titel", "")
-            return HERKUNFT["nacherzaehlung"].format(quelle=f"{zusatz} ({t('Originaltext', 'original text')}: Wikisource)")
+            return HERKUNFT["nacherzaehlung"].format(quelle=f"{zusatz} ({c('Originaltext', 'original text')}: Wikisource)")
         if q and q.lower() not in skript.get("titel", "").lower():
             from . import bibel
             q = f"{q} ({bibel.UEBERSETZUNG})" if bibel.ist_stelle(q) else q
             return HERKUNFT["nacherzaehlung"].format(quelle=q)
-        return t("Nacherzählt nach der Überlieferung. ", "Retold from tradition. ") + KI_BILDER
+        return c("Nacherzählt nach der Überlieferung. ", "Retold from tradition. ") + KI_BILDER
     if art == "wissen" and skript.get("quelle"):
         if skript.get("quelle_projekt") == "wikivoyage":
-            return f"{t('Infos', 'Info')}: Wikivoyage ({skript['quelle']}). " + KI_BILDER
-        return f"{t('Fakten', 'Facts')}: Wikipedia ({skript['quelle']}). " + KI_BILDER
+            return f"{c('Infos', 'Info')}: Wikivoyage ({skript['quelle']}). " + KI_BILDER
+        return f"{c('Fakten', 'Facts')}: Wikipedia ({skript['quelle']}). " + KI_BILDER
     return HERKUNFT.get(art, "").format(titel=skript.get("titel", ""), quelle=skript.get("quelle", ""))
 
 
 def geschichten_caption(cfg, skript, zufall=random):
     hook = skript["hook"]["text"].replace("*", "")
-    tags = list(dict.fromkeys(skript.get("hashtags", []) + cfg["geschichten"]["hashtags"]))[:8]
+    # erst die passenden zur Geschichte, dann die festen, zusammen höchstens 5
+    tags = list(dict.fromkeys(skript.get("hashtags", [])[:2] + cfg["geschichten"]["hashtags"]
+                              + skript.get("hashtags", [])[2:]))[:MAX_HASHTAGS]
     teile = [hook, "", skript["frage"].replace("*", "") + " 👇", "",
              _herkunft(skript),
              "", " ".join(tags)]

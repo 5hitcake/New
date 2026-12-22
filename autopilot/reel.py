@@ -1,7 +1,6 @@
 """Baut ein Reel (1080x1920, MP4): langsamer Zoom auf den Hintergrund, Text blendet ein,
 optional Musik aus dem Ordner 'musik'. Braucht ffmpeg."""
 import os
-import random
 import subprocess
 
 from . import video
@@ -24,16 +23,36 @@ def _titel_in(ordner):
     return sorted(os.path.join(ordner, f) for f in os.listdir(ordner) if f.lower().endswith(MUSIKENDUNGEN))
 
 
-def musik_waehlen(zufall=random, stimmung=None):
-    """Nimmt bevorzugt Musik aus dem Unterordner zur Stimmung (z.B. musik/duester),
-    sonst aus dem Ordner musik selbst."""
-    ordner = {"duester": ("duester", "dark"), "ruhig": ("ruhig", "calm"), "neutral": ("neutral",)}.get(
+def _stimmungsordner(stimmung):
+    return {"duester": ("duester", "dark"), "ruhig": ("ruhig", "calm"), "neutral": ("neutral",)}.get(
         stimmung, (stimmung,) if stimmung else ())
+
+
+def musik_waehlen(zufall=None, stimmung=None, verlauf=None, wahl="stimmung"):
+    """Musik für ein Reel nach einstellungen.yml → reel → musik:
+    "aus" = keine, Dateiname = immer dieser Titel, "wechseln" = alle Titel im Ordner musik der Reihe nach,
+    "stimmung" = Titel aus dem Unterordner zur Stimmung (z.B. musik/duester), sonst aus musik, der Reihe nach.
+    Nie zufällig: Mit verlauf wird reihum gewechselt, ohne verlauf kommt immer der erste Titel."""
+    if wahl == "aus":
+        return None
+    if wahl not in ("wechseln", "stimmung"):
+        pfad = os.path.join(MUSIK, wahl)
+        return pfad if os.path.isfile(pfad) else None
     titel = []
-    for name in ordner:
-        titel = titel or _titel_in(os.path.join(MUSIK, name))
-    titel = titel or _titel_in(MUSIK)
-    return zufall.choice(titel) if titel else None
+    if wahl == "stimmung":
+        for name in _stimmungsordner(stimmung):
+            titel = titel or _titel_in(os.path.join(MUSIK, name))
+        titel = titel or _titel_in(MUSIK)
+    else:
+        titel = sorted(os.path.join(d, f) for d, _, fs in os.walk(MUSIK) for f in fs
+                       if f.lower().endswith(MUSIKENDUNGEN))
+    if not titel:
+        return None
+    if verlauf is None:
+        return titel[0]
+    nr = int(verlauf.get("musik_nr", -1)) + 1
+    verlauf["musik_nr"] = nr
+    return titel[nr % len(titel)]
 
 
 def reel_bauen(cfg, eintrag, hintergrund_schluessel, ziel, musik=None):

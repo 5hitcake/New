@@ -8,7 +8,7 @@ import hashlib
 import re
 
 from .einstellungen import KitFehler
-from .sprache import EN, t
+from .sprache import INHALT, INHALT_DE, INHALT_NAME, p, t
 
 SYSTEM = """Du richtest einen automatischen Instagram-Account ein. Lies die Beschreibung des Nutzers und
 leite daraus die Einstellungen ab. Alles auf Deutsch, außer bildstil, bildmotiv und suchbegriffe_englisch.
@@ -37,8 +37,26 @@ Answer ONLY with JSON in exactly this format (keep the keys as they are):
  "suchbegriffe_englisch": []}
 
 Stick to what the user writes. Do not invent a different topic."""
-if EN:
+
+SYSTEM_ANDERE = """You are setting up an automated Instagram account that posts in {n}. Read the user's description
+(it may be written in another language) and derive the settings from it. thema, stil, hashtags and suchbegriffe in
+{n}; bildstil, bildmotiv and suchbegriffe_englisch in English.
+
+Answer ONLY with JSON in exactly this format (keep the keys as they are):
+{{"thema": "one sentence in {n} on what the account is about",
+ "stil": "tone of the texts in a few {n} words",
+ "bildstil": "English: image style for AI images, e.g. cinematic photo, warm light, muted colors",
+ "bildmotiv": "English: typical motif matching the topic, 8 to 15 words",
+ "hashtags": ["#...", 8 fitting {n} hashtags, lowercase],
+ "suchbegriffe": ["5 {n} Wikipedia search terms for the topic"],
+ "suchbegriffe_englisch": ["3 English Wikipedia search terms for the topic"]}}
+
+Stick to what the user writes. Do not invent a different topic."""
+
+if INHALT == "en":
     SYSTEM = SYSTEM_EN
+elif not INHALT_DE:
+    SYSTEM = SYSTEM_ANDERE.format(n=INHALT_NAME)
 
 
 def _hash(text):
@@ -62,7 +80,7 @@ def ableiten(beschreibung, text_ki="cloudflare", chat=None):
     from . import geschichten
 
     nachrichten = [{"role": "system", "content": SYSTEM},
-                   {"role": "user", "content": t("Beschreibung des Accounts:\n", "Account description:\n")
+                   {"role": "user", "content": p("Beschreibung des Accounts:\n", "Account description:\n")
                     + beschreibung.strip()}]
     if chat is None:
         if text_ki == "claude":
@@ -76,18 +94,18 @@ def ableiten(beschreibung, text_ki="cloudflare", chat=None):
         for _ in range(2):
             try:
                 d = geschichten._json_aus(chat(nachrichten, modell))
-                p = {
+                profil = {
                     "thema": str(d.get("thema", "")).strip(),
                     "stil": str(d.get("stil", "")).strip(),
                     "bildstil": str(d.get("bildstil", "")).strip(),
                     "bildmotiv": str(d.get("bildmotiv", "")).strip(),
                     "hashtags": _liste(d.get("hashtags"), tags=True)[:10],
                     "suchbegriffe": _liste(d.get("suchbegriffe"))[:8],
-                    "suchbegriffe_englisch": [] if EN else _liste(d.get("suchbegriffe_englisch"))[:5],
+                    "suchbegriffe_englisch": [] if INHALT == "en" else _liste(d.get("suchbegriffe_englisch"))[:5],
                 }
-                if not p["thema"] or not p["bildstil"]:
+                if not profil["thema"] or not profil["bildstil"]:
                     raise ValueError(t("unvollständig", "incomplete"))
-                return p
+                return profil
             except KitFehler:
                 raise
             except Exception as exc:  # noqa: BLE001 - nochmal bzw. nächstes Modell

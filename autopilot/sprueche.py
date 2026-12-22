@@ -11,7 +11,7 @@ import re
 
 from . import inhalte
 from .einstellungen import KitFehler
-from .sprache import EN, t
+from .sprache import INHALT, ausgabesprache_regel, c, p, t
 
 SYSTEM = """Du schreibst die Texte für Bild-Posts eines deutschsprachigen Instagram-Accounts.
 
@@ -136,22 +136,38 @@ any context: name the subject in the sentence (e.g. "The early bird Archaeoptery
 Answer ONLY with JSON: {{"text": "...", "kategorie": "one word", "hashtags": ["#...", "#...", "#...", "#..."],
  "bild": "image description in English matching the fact, 10 to 20 words, no text in the image, no real people"}}"""
 
-if EN:
-    SYSTEM, SYSTEM_ZITATE, SYSTEM_FAKTEN = SYSTEM_EN, SYSTEM_ZITATE_EN, SYSTEM_FAKTEN_EN
+def _ohne_bibel():
+    from . import bibel
+
+    if bibel.VERFUEGBAR:
+        return ""
+    return ("\nBible verses are NOT possible for this account (no free Bible text in this language): never choose "
+            "Bible verses, leave \"stelle\" empty.")
+
+
+SYSTEM = p(SYSTEM, SYSTEM_EN) + ausgabesprache_regel()
+SYSTEM_ZITATE = p(SYSTEM_ZITATE, SYSTEM_ZITATE_EN) + _ohne_bibel() + ausgabesprache_regel()
+SYSTEM_FAKTEN = p(SYSTEM_FAKTEN, SYSTEM_FAKTEN_EN) + ausgabesprache_regel()
 
 MERKEN = 400
 
 
 SPRICHWORT = ("sprichwort", "volksmund", "deutsches sprichwort", "redensart", "proverb", "english proverb",
-              "saying", "old saying", "folk saying")
-SPRICHWORT_SEITE = t("Deutsche Sprichwörter", "English proverbs")
-SPRICHWORT_NAME = t("Sprichwort", "Proverb")
+              "saying", "old saying", "folk saying", "refrán", "refran", "proverbio", "dicho", "proverbe", "dicton",
+              "provérbio", "proverbio popolare", "ditado", "spreekwoord", "gezegde", "przysłowie", "atasözü")
+# Wikiquote-Seite mit Sprichwörtern je Inhaltssprache
+SPRICHWORT_SEITE = {"de": "Deutsche Sprichwörter", "en": "English proverbs", "es": "Refranes en español",
+                    "fr": "Proverbes français", "it": "Proverbi italiani", "pt": "Provérbios portugueses",
+                    "nl": "Nederlandse spreekwoorden", "pl": "Przysłowia polskie",
+                    "tr": "Türk atasözleri"}.get(INHALT, "English proverbs")
+SPRICHWORT_NAME = c("Sprichwort", "Proverb")
 # Englisch nur am Satzanfang: "its"/"there are" sind in normalen Sätzen üblich
-DEIKTISCH = (re.compile(r"^(here|back then|this|these|those|that|there(?!\s+(?:is|are|was|were|have|has|had|"
-                        r"may|might|could|would|will|lived|existed|exist|live)\b))\b", re.IGNORECASE) if EN else
-             re.compile(r"\b(dort|hier|damals|diese[rsmn]?|deren|dessen)\b", re.IGNORECASE))
-PRONOMEN = (("he", "she", "it", "they", "his", "her", "its", "their") if EN else
-            ("er", "sie", "es", "ihr", "sein", "seine"))
+# Sätze, die ohne Zusammenhang unverständlich sind (nur Deutsch und Englisch geprüft)
+DEIKTISCH = {"en": re.compile(r"^(here|back then|this|these|those|that|there(?!\s+(?:is|are|was|were|have|has|had|"
+                              r"may|might|could|would|will|lived|existed|exist|live)\b))\b", re.IGNORECASE),
+             "de": re.compile(r"\b(dort|hier|damals|diese[rsmn]?|deren|dessen)\b", re.IGNORECASE)}.get(INHALT)
+PRONOMEN = {"en": ("he", "she", "it", "they", "his", "her", "its", "their"),
+            "de": ("er", "sie", "es", "ihr", "sein", "seine")}.get(INHALT, ())
 
 
 def _wikiquote(text, autor, http):
@@ -172,12 +188,12 @@ def _wikiquote(text, autor, http):
         return wert, (SPRICHWORT_NAME if autor.lower() in SPRICHWORT else titel)
     if status == "falsch":
         auswahl = "\n- ".join(wert)
-        raise ValueError(t(
+        raise ValueError(p(
             f"Dieses Zitat ist auf Wikiquote für {titel} nicht belegt (oder falsch zugeschrieben). "
             f"Wähle WÖRTLICH eines dieser belegten Zitate von {titel} (oder eine andere Person):\n- {auswahl}",
             f"This quote is not documented on Wikiquote for {titel} (or misattributed). "
             f"Pick one of these documented quotes by {titel} WORD FOR WORD (or another person):\n- {auswahl}"))
-    raise ValueError(t(f"Zu \"{autor}\" gibt es auf Wikiquote keine belegten Zitate. Wähle ein bekanntes Zitat "
+    raise ValueError(p(f"Zu \"{autor}\" gibt es auf Wikiquote keine belegten Zitate. Wähle ein bekanntes Zitat "
                        "einer bekannten Person (oder einen Bibelvers).",
                        f"Wikiquote has no documented quotes for \"{autor}\". Pick a well-known quote by a "
                        "well-known person (or a Bible verse)."))
@@ -192,24 +208,27 @@ def _pruefen(daten, zitat=False, http=None):
         stelle = str(daten.get("stelle") or "").strip()
         if not stelle and bibel.ist_stelle(str(daten.get("autor") or "")):
             stelle = str(daten["autor"])
+        if stelle and not bibel.VERFUEGBAR:
+            raise ValueError("Bible verses are not possible in this language. Pick a quote by a person or a "
+                             "proverb instead, \"stelle\" empty.")
         if stelle:
             echt = bibel.wortlaut(stelle, text)
             if not echt:
-                raise ValueError(t(f"Bibelstelle {stelle} gibt es nicht, bitte eine andere wählen",
+                raise ValueError(p(f"Bibelstelle {stelle} gibt es nicht, bitte eine andere wählen",
                                    f"Bible reference {stelle} does not exist, please choose another one"))
             autor, text = echt
         else:
             autor = re.sub(r"\s+", " ", str(daten.get("autor") or "")).strip().lstrip("—–- ").strip()[:60]
             if not autor:
-                raise ValueError(t("autor fehlt (Name oder 'Sprichwort')", "autor is missing (name or 'Proverb')"))
+                raise ValueError(p("autor fehlt (Name oder 'Sprichwort')", "autor is missing (name or 'Proverb')"))
             text, autor = _wikiquote(text, autor, http)
             text = text.strip().strip('"„“”').strip()
     grenze = (30, 200) if zitat else (26, 170)
     if not 3 <= len(text.split()) <= grenze[0] or len(text) > grenze[1]:
-        raise ValueError(t(f"Text hat die falsche Länge ({len(text.split())} Wörter), bitte kürzer",
+        raise ValueError(p(f"Text hat die falsche Länge ({len(text.split())} Wörter), bitte kürzer",
                            f"The text has the wrong length ({len(text.split())} words), please shorter"))
     if "#" in text:
-        raise ValueError(t("Hashtags im Text", "hashtags in the text"))
+        raise ValueError(p("Hashtags im Text", "hashtags in the text"))
     tags = []
     for tag in daten.get("hashtags") or []:
         tag = "#" + re.sub(r"[^\wäöüß]", "", str(tag).lower())
@@ -263,10 +282,10 @@ def fakt(cfg, verlauf, chat=None, http=None, zufall=None):
     for merk, anzeige, quelltext in artikel_reihe():
         a = (merk, anzeige, quelltext)
         system = SYSTEM_FAKTEN.format(beschreibung=g["beschreibung"],
-                                      stil=tx["stil"] or t("staunend, einfach", "amazed, simple"),
+                                      stil=tx["stil"] or p("staunend, einfach", "amazed, simple"),
                                       artikel=a[1], text=a[2][:7000])
         nachrichten = [{"role": "system", "content": system},
-                       {"role": "user", "content": t("Schreibe den Fakt.", "Write the fact.")}]
+                       {"role": "user", "content": p("Schreibe den Fakt.", "Write the fact.")}]
         for modell in [m for m in modelle[:2] for _ in range(2)]:
             try:
                 antwort = chat(nachrichten, modell)
@@ -279,13 +298,13 @@ def fakt(cfg, verlauf, chat=None, http=None, zufall=None):
             if geschichten.englisch(eintrag["text"]):
                 fehler.append(f"{a[1]}: " + t("Englisch", "not English"))
                 nachrichten = nachrichten[:2] + [{"role": "assistant", "content": antwort}, {
-                    "role": "user", "content": t("Der Satz ist englisch. Schreibe ihn auf Deutsch. Nur JSON.",
+                    "role": "user", "content": p("Der Satz ist englisch. Schreibe ihn auf Deutsch. Nur JSON.",
                                                  "The sentence is not in English. Write it in English. JSON only.")}]
                 continue
-            if DEIKTISCH.search(eintrag["text"].split(",")[0]) or eintrag["text"].split()[0].lower() in PRONOMEN:
+            if (DEIKTISCH and DEIKTISCH.search(eintrag["text"].split(",")[0])) or eintrag["text"].split()[0].lower() in PRONOMEN:
                 fehler.append(f"{a[1]}: " + t("ohne Zusammenhang unverständlich", "not understandable without context"))
                 nachrichten = nachrichten[:2] + [{"role": "assistant", "content": antwort}, {
-                    "role": "user", "content": t(
+                    "role": "user", "content": p(
                         "Der Satz ist ohne Zusammenhang nicht verständlich (dort, hier, er, diese …). Nenne das "
                         "Thema ausdrücklich im Satz. Nur JSON.",
                         "The sentence cannot be understood without context (there, here, he, this …). Name the "
@@ -294,15 +313,15 @@ def fakt(cfg, verlauf, chat=None, http=None, zufall=None):
             falsch = geschichten.faktencheck({"hook": {"text": eintrag["text"]}, "szenen": []}, a[2], chat, modell)
             if falsch or eintrag["id"] in gesehen:
                 fehler.append(f"{a[1]}: " + (t("Faktencheck", "fact check") if falsch
-                                              else t("Wiederholung", "repetition")))
-                grund = (t("Das steht so nicht im Artikel: ", "The article does not say this: ") + "; ".join(falsch)
-                         ) if falsch else t("Das gab es schon.", "This was already used.")
+                                              else p("Wiederholung", "repetition")))
+                grund = (p("Das steht so nicht im Artikel: ", "The article does not say this: ") + "; ".join(falsch)
+                         ) if falsch else p("Das gab es schon.", "This was already used.")
                 nachrichten = nachrichten[:2] + [{"role": "assistant", "content": antwort},
-                                                 {"role": "user", "content": grund + t(
+                                                 {"role": "user", "content": grund + p(
                                                      " Bitte einen anderen Fakt, nur aus dem Artikel. Nur JSON.",
                                                      " Please another fact, only from the article. JSON only.")}]
                 continue
-            q = t("Quelle", "Source")
+            q = c("Quelle", "Source")
             eintrag["autor"] = f"{q}: {a[1]}" if eigene else f"{q}: Wikipedia ({a[1]})"
             eintrag["fakten_artikel"] = a[0]
             return eintrag
@@ -318,12 +337,12 @@ def ki_spruch(cfg, verlauf, chat=None, http=None):
     zitat = tx["quelle"] == "zitate"
     bisher = verlauf.get("ki_sprueche", [])
     gesehen = {inhalte.eintrag_id(s) for s in bisher}
-    erster = (t("Wähle das erste Zitat.", "Pick the first quote.") if zitat
-              else t("Schreibe den ersten Spruch.", "Write the first text."))
+    erster = (p("Wähle das erste Zitat.", "Pick the first quote.") if zitat
+              else p("Schreibe den ersten Spruch.", "Write the first text."))
     nachrichten = [{"role": "system", "content": (SYSTEM_ZITATE if zitat else SYSTEM).format(
                         beschreibung=cfg.get("beschreibung") or tx["thema"], thema=tx["thema"],
-                        stil=tx["stil"] or t("kurz, direkt, in der Du-Form", "short, direct, speaking to \"you\""))},
-                   {"role": "user", "content": t("Bisherige Sprüche (nicht wiederholen):\n- ",
+                        stil=tx["stil"] or p("kurz, direkt, in der Du-Form", "short, direct, speaking to \"you\""))},
+                   {"role": "user", "content": p("Bisherige Sprüche (nicht wiederholen):\n- ",
                                                  "Previous texts (do not repeat):\n- ")
                     + "\n- ".join(bisher[-60:]) if bisher else erster}]
     if chat is None:
@@ -334,6 +353,7 @@ def ki_spruch(cfg, verlauf, chat=None, http=None):
     else:
         modelle = ["test"]
     fehler = []
+    korrigiert = False
     for modell in modelle:
         for _ in range(3):
             antwort = None
@@ -348,13 +368,26 @@ def ki_spruch(cfg, verlauf, chat=None, http=None):
                     break
                 if isinstance(exc, ValueError) and antwort:
                     nachrichten = nachrichten[:2] + [{"role": "assistant", "content": antwort},
-                                                     {"role": "user", "content": t(f"Bitte korrigieren: {exc}. Nur JSON.",
+                                                     {"role": "user", "content": p(f"Bitte korrigieren: {exc}. Nur JSON.",
                                                                                    f"Please fix: {exc}. JSON only.")}]
                 continue
+            if not zitat and not korrigiert:
+                from . import lektorat
+
+                falsch = lektorat.falsche_woerter([eintrag["text"]])
+                if falsch:  # einmal um Korrektur bitten; danach gilt der Text (das Wörterbuch kennt nicht alles)
+                    korrigiert = True
+                    print(t("  Rechtschreibung prüfen: ", "  Checking spelling: ") + ", ".join(falsch))
+                    nachrichten = nachrichten[:2] + [{"role": "assistant", "content": antwort}, {
+                        "role": "user", "content": p(
+                            "Diese Wörter sind vermutlich falsch geschrieben oder erfunden: ",
+                            "These words are probably misspelled or invented: ") + ", ".join(falsch) + p(
+                            ". Korrigiere sie, falls nötig. Nur JSON.", ". Fix them if needed. JSON only.")}]
+                    continue
             if eintrag["id"] in gesehen:
                 fehler.append(f"{modell}: " + t("Wiederholung", "repetition"))
                 nachrichten = nachrichten[:2] + [{"role": "assistant", "content": antwort},
-                                                 {"role": "user", "content": t(
+                                                 {"role": "user", "content": p(
                                                      "Das gab es schon. Bitte ein anderes. Nur JSON.",
                                                      "This was already used. Please another one. JSON only.")}]
                 continue
