@@ -319,3 +319,19 @@ def test_vorlauf_fehler_macht_keinen_roten_lauf(tmp_path, monkeypatch):
 def test_falsche_sprache_deutsch():
     assert falsche_sprache("The ship was found and the crew was gone.")
     assert not falsche_sprache("Das Schiff trieb führerlos über den Atlantik.")
+
+
+def test_titel_passt_streng():
+    assert geschichten._titel_passt("Delfine", "Delfine")
+    assert geschichten._titel_passt("Delfine (Gattung)", "Delfine")
+    assert not geschichten._titel_passt("Wal- und Delfinschutz-Forum", "Delfin")
+    assert geschichten._titel_passt("Tyrannosaurus rex", "Tyrannosaurus")
+
+
+def test_bildbeschreibungen_englisch_und_ohne_schrift():
+    skript = {"hook": {"text": "x", "bild": "Gruppe von Menschen mit Plakaten am Strand"},
+              "szenen": [{"text": "x", "bild": "a dolphin jumping at sunset"},
+                         {"text": "x", "bild": "a closed dolphinarium with a sign on the door"}]}
+    probleme = geschichten.bild_probleme(skript)
+    assert len(probleme) == 2 and "English" in probleme[0] or "Englisch" in probleme[0]
+    assert "sign" in probleme[1]

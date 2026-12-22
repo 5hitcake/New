@@ -466,6 +466,34 @@ def pruefen(skript, soll=6):
     return probleme
 
 
+def bild_probleme(skript):
+    """Bildbeschreibungen auf Deutsch oder mit Schrift/Symbolen (KI-Bilder können keine Schrift).
+    Nur ein Korrekturwunsch: was danach bleibt, fängt die Bildprüfung ab."""
+    probleme = []
+    bilder = [("hook", (skript.get("hook") or {}).get("bild", ""))] + [
+        (f"{p('Szene', 'scene')} {i}", s.get("bild", "")) for i, s in enumerate(skript.get("szenen") or [], 1)
+        if isinstance(s, dict)]
+    for wo, bild in bilder:
+        if bild and falsche_sprache(bild, "en"):
+            probleme.append(p(f"\"bild\" von {wo} ist nicht auf Englisch. Bildbeschreibungen IMMER auf Englisch",
+                              f"\"bild\" of {wo} is not in English. Image descriptions ALWAYS in English"))
+        elif BILD_SCHRIFT.search(str(bild)):
+            probleme.append(p(f"\"bild\" von {wo} zeigt etwas mit Schrift oder Symbolen "
+                              f"({BILD_SCHRIFT.search(str(bild)).group(0)}). Beschreibe stattdessen eine konkrete "
+                              "Szene ohne Schilder, Plakate, Bücher, Karten, Bildschirme oder Symbole",
+                              f"\"bild\" of {wo} shows something with writing or symbols "
+                              f"({BILD_SCHRIFT.search(str(bild)).group(0)}). Describe a concrete scene instead, without "
+                              "signs, posters, books, maps, screens or symbols"))
+    return probleme
+
+
+# KI-Bilder können keine Schrift: Motive mit Schrift oder Symbolen werden zu Kauderwelsch
+BILD_SCHRIFT = re.compile(r"\b(signs?|signposts?|placards?|posters?|banners?|billboards?|books?|newspapers?|"
+                          r"letters?|scrolls?|maps?|plaques?|labels?|logos?|symbols?|icons?|text|writing|written|"
+                          r"inscriptions?|screens?|monitors?|documents?|charts?|diagrams?|infographics?|"
+                          r"Schild(er)?|Plakate?n?|Zeitung(en)?|Symbol(e)?|Logo)\b", re.I)
+
+
 def nur_ein_schluesselwort(t):
     """Lässt nur das erste *Wort* hervorgehoben, weitere Sternchen fallen weg."""
     teile = re.split(r"(\*[^*]+\*)", t)
@@ -634,7 +662,7 @@ def skript_schreiben(g, titel, text, chat=None, quelle="wikipedia"):
     else:
         modelle = ["test"]
     fehler = []
-    nochmal_gefragt = False
+    nochmal_gefragt = bilder_gefragt = False
     for modell in modelle:
         for _ in range(2):
             try:
@@ -661,6 +689,9 @@ def skript_schreiben(g, titel, text, chat=None, quelle="wikipedia"):
                     continue
                 return None, PASST_NICHT + f": {skript.get('grund', '')}"
             probleme = pruefen(skript, g.get("szenen", 6))
+            if not probleme and not bilder_gefragt:
+                probleme = bild_probleme(skript)
+                bilder_gefragt = bool(probleme)
             if not probleme and quelle in GEPRUEFTE_QUELLEN:
                 falsch = faktencheck(skript, text, chat, modell)
                 nummern = {int(m) for m in re.findall(r"^Szene (\d+):", "\n".join(falsch), re.MULTILINE)}
@@ -854,7 +885,13 @@ def _titel_passt(gefunden, gesucht):
     import difflib
 
     a, b = _titel_kern(gefunden), _titel_kern(gesucht)
-    return bool(a) and (a in b or b in a or difflib.SequenceMatcher(None, a, b).ratio() >= 0.7)
+    if not a or not b:
+        return False
+    if a == b or difflib.SequenceMatcher(None, a, b).ratio() >= 0.75:
+        return True
+    # "Delfine" passt zu "Delfine (Gattung)", aber nicht zu "Wal- und Delfinschutz-Forum"
+    kurz, lang = sorted((a, b), key=len)
+    return lang.startswith(kurz) and len(kurz) >= 0.6 * len(lang)
 
 
 def _originaltext(titel, herkunft):

@@ -35,23 +35,29 @@ async def main(ziel, piper):
     import edge_tts
 
     os.makedirs(ziel, exist_ok=True)
-    vorhanden = {v["ShortName"] for v in await edge_tts.list_voices()}
+    try:
+        vorhanden = {v["ShortName"] for v in await edge_tts.list_voices()}
+    except Exception:  # noqa: BLE001
+        vorhanden = set()
     fehlt = []
     for sprache, stimmen in sprecher.STIMMKATALOG.items():
         for name, (kennung, geschlecht, land) in stimmen.items():
             if kennung not in vorhanden:
-                fehlt.append(f"{sprache}/{name}: {kennung}")
-                print(f"FEHLT {sprache}/{name}: {kennung}")
-                continue
+                print(f"(nicht in der Stimmenliste: {kennung}, versuche trotzdem)")
             mp3 = os.path.join(ziel, f"{sprache}_{name}.mp3")
-            for versuch in range(3):
+            for versuch in range(4):
                 try:
                     await edge_tts.Communicate(probetext(sprache), kennung).save(mp3)
-                    break
+                    if os.path.getsize(mp3) > 2000:
+                        break
+                    raise RuntimeError("leere Datei")
                 except Exception as exc:  # noqa: BLE001
-                    if versuch == 2:
-                        fehlt.append(f"{sprache}/{name}: {exc}")
-                    await asyncio.sleep(3)
+                    if os.path.exists(mp3):
+                        os.remove(mp3)
+                    if versuch == 3:
+                        fehlt.append(f"{sprache}/{name}: {kennung} ({exc})")
+                        print(f"FEHLT {sprache}/{name}: {kennung} ({exc})")
+                    await asyncio.sleep(5 * (versuch + 1))
             if os.path.exists(mp3):
                 m4a = mp3[:-4] + ".m4a"
                 subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", mp3, "-ac", "1", "-c:a", "aac", "-b:a", "48k",
