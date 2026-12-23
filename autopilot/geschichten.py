@@ -125,8 +125,11 @@ def kandidaten(g, benutzt, http=HTTP, zufall=random, vorschlaege=None):
 KOPF = """Du schreibst Skripte für kurze Instagram-Reels auf Deutsch. Ein Sprecher
 liest den Text vor, der Text steht auch im Bild. Zu jeder Szene wird ein KI-Bild erzeugt.
 
-Thema des Accounts: {thema}
-{beschreibung}"""
+{beschreibung}Thema des Accounts: {thema}
+
+Der Auftrag des Nutzers ist verbindlich: Inhalt, Ton, Zielgruppe, Erzählweise, Perspektive und alles, was er
+ausschließt, gelten für jedes Skript. Die Regeln unten regeln nur Form und Sicherheit. Beispiele darin zeigen nur
+die Form, nie das Thema. Widerspricht eine inhaltliche Regel dem Auftrag, gilt der Auftrag."""
 
 QUELLEN_REGELN = {
     "eigene_quelle": """
@@ -139,21 +142,19 @@ Antworte nur dann mit "geeignet": false, wenn der Abschnitt fast keinen verwertb
     "wissen_text": """
 Das Reel vermittelt Wissen. WICHTIGSTE REGEL: Alle Fakten, Zahlen und Namen stammen aus dem mitgelieferten
 Artikel (Wikipedia oder Reiseführer Wikivoyage). Nichts dazuerfinden. Erkläre für Laien: keine Fachbegriffe
-wie "Campanium" oder "Orbitalfenster", sondern einfache Worte ("vor etwa 75 Millionen Jahren", "Augenhöhle"). Antworte nur dann mit "geeignet": false,
-wenn der Artikel fast keine Fakten enthält, sonst passe das Thema an den Artikel an. Passt das angegebene Thema nicht zum Artikel,
-nimm stattdessen die überraschendsten, anschaulichsten Fakten AUS DEM ARTIKEL und gib dem Reel einen passenden
-"titel". Formuliere nie einen Irrtum als Tatsache. Gib dem Reel einen kurzen "titel".
+ohne Erklärung, lieber einfache, anschauliche Worte. Wähle aus dem Artikel genau die Fakten, die zum Auftrag des
+Nutzers passen. Antworte mit "geeignet": false, wenn der Artikel fast keine Fakten enthält oder nicht zum Auftrag des
+Nutzers passt. Formuliere nie einen Irrtum als Tatsache. Gib dem Reel einen kurzen "titel".
 """,
     "wissen": """
 Das Reel vermittelt nützliches Wissen zum Thema des Nutzers: Tipps, eine kurze Anleitung oder überraschende
 Fakten. Formuliere nur, was stimmt: nie einen Irrtum oder eine Vermutung als Tatsache. Nur korrekte, allgemein anerkannte Informationen. Erfinde keine Studien,
 Zahlen oder Zitate. Keine Heilversprechen, keine Finanz- oder Rechtsberatung, nichts Gefährliches.
-Konkret und praktisch statt allgemein: lieber "Stell dein Handy abends auf Graustufen" als "Achte auf dich".
+Konkret statt allgemein: lieber eine bestimmte Handlung oder ein bestimmtes Detail als eine Floskel.
 Gib dem Reel einen kurzen "titel".
 """,
     "nacherzaehlung": """
-Erzähle eine bekannte, überlieferte Geschichte nach (z.B. aus der Bibel, aus Sagen, Märchen, Mythen,
-Fabeln oder Legenden). Bleib nah an der überlieferten Fassung: gleiche Figuren, gleiche Handlung, gleiches
+Erzähle eine bekannte, überlieferte Geschichte nach, aus der Überlieferung, die der Auftrag des Nutzers nennt. Bleib nah an der überlieferten Fassung: gleiche Figuren, gleiche Handlung, gleiches
 Ende. Erfinde nichts Wesentliches dazu. Erzähle in heutigem, lebendigem Deutsch, respektvoll gegenüber
 Glauben und Kultur. Bist du dir bei der Handlung nicht sicher, antworte mit "geeignet": false.
 Gib der Geschichte einen kurzen "titel".
@@ -185,7 +186,7 @@ Erfinde eine NEUE, frei erfundene Geschichte, die genau zum Thema und zur Beschr
 Firmen, keine echten Verbrechen, keine konkreten echten Daten. Erfundene Orte und Namen sind erlaubt.
 So wird sie gut: EIN konkreter Ort mit Namen, EINE Hauptfigur (oder "du"), sinnliche Details (Geräusche,
 Gerüche, Licht), jede Szene steigert die Spannung, die letzte Szene bringt eine überraschende Wendung.
-Keine allgemeinen Sätze wie "In alten Zeiten …" oder "Heute spuken noch Geister". Gruselig oder spannend ja, aber ohne Splatter, ohne
+Keine allgemeinen Sätze wie "In alten Zeiten …" oder "Bis heute weiß niemand …". Spannend ja, aber ohne Splatter, ohne
 Gewalt an Kindern, ohne sexuelle Inhalte. Gib der Geschichte zusätzlich einen kurzen "titel".
 """,
 }
@@ -205,11 +206,11 @@ REGELN = """Regeln:
   Figur). Am besten ein Detail aus der Wendung, das neugierig macht, ohne sie zu verraten.
 - {szenen} Szenen mit je 12 bis 18 Wörtern, jede Szene ein ganzer, bildhafter Satz. {bogen}
   Kein Fülltext. Nur einfache, natürliche deutsche Wörter, die man so auch sagen würde.
-  Schreib so, dass es ein 12-Jähriger versteht: Fachbegriffe (z.B. Namen von Hormonen, Hirnregionen,
-  Erdzeitaltern) höchstens einer pro Szene und nur, wenn er im selben Satz einfach erklärt wird.
+  Schreib so, dass es ein 12-Jähriger versteht (außer der Auftrag nennt eine andere Zielgruppe): Fachbegriffe
+  höchstens einer pro Szene und nur, wenn er im selben Satz einfach erklärt wird.
   Der Hook ist ein Staun- oder Neugier-Satz für alle, kein Fachsatz.
 - "frage": kurze Frage an die Zuschauer, höchstens 8 Wörter, endet mit "?". Sie bezieht sich auf etwas,
-  das in den Szenen wirklich vorkommt. Alles, was Hook und Frage ankündigen (z.B. ein Schrei, ein Fluch),
+  das in den Szenen wirklich vorkommt. Alles, was Hook und Frage ankündigen (z.B. ein Geheimnis, eine Entdeckung),
   muss in der Geschichte auch auftauchen.
 - Kurze Sätze zum Vorlesen, Zahlen als Ziffern, keine Emojis. Jeder Satz endet mit . ? oder !
 - Pro Szene genau 1 Schlüsselwort in *Sternchen* (wird farbig hervorgehoben): das wichtigste
@@ -237,8 +238,11 @@ BOGEN = {
 KOPF_EN = """You write scripts for short Instagram Reels in English. A narrator
 reads the text aloud, and the text is also shown on screen. An AI image is generated for every scene.
 
-Topic of the account: {thema}
-{beschreibung}"""
+{beschreibung}Topic of the account: {thema}
+
+The user's brief is binding: content, tone, audience, storytelling style, point of view and everything the user
+excludes apply to every script. The rules below only cover format and safety. Their examples only show the format,
+never the topic. If a content rule contradicts the brief, the brief wins."""
 
 QUELLEN_REGELN_EN = {
     "eigene_quelle": """
@@ -250,21 +254,19 @@ an imprint).
 """,
     "wissen_text": """
 The Reel teaches something. MOST IMPORTANT RULE: all facts, numbers and names come from the supplied article
-(Wikipedia or the travel guide Wikivoyage). Invent nothing. Explain it for a general audience: no jargon like
-"Campanian" or "orbital fenestra", use simple words instead ("about 75 million years ago", "eye socket").
-Answer with "geeignet": false only if the article contains almost no facts; otherwise adapt the topic to the
-article. If the given topic does not match the article, take the most surprising, vivid facts FROM THE ARTICLE
-instead and give the Reel a fitting "titel". Never state a misconception as fact. Give the Reel a short "titel".
+(Wikipedia or the travel guide Wikivoyage). Invent nothing. Explain it for a general audience: no jargon
+without explanation, use simple, vivid words instead. Pick exactly the facts from the article that fit the user's
+brief. Answer with "geeignet": false if the article contains almost no facts or does not fit the user's brief.
+Never state a misconception as fact. Give the Reel a short "titel".
 """,
     "wissen": """
 The Reel shares useful knowledge on the user's topic: tips, a short how-to or surprising facts. Only state what
 is true: never present a misconception or a guess as fact. Only correct, widely accepted information. Do not
 invent studies, numbers or quotes. No health promises, no financial or legal advice, nothing dangerous.
-Concrete and practical rather than generic: "Switch your phone to grayscale in the evening" beats
-"Take care of yourself". Give the Reel a short "titel".
+Concrete rather than generic: a specific action or detail beats a platitude. Give the Reel a short "titel".
 """,
     "nacherzaehlung": """
-Retell a well-known traditional story (e.g. from the Bible, legends, fairy tales, myths, fables). Stay close to
+Retell a well-known traditional story from the tradition the user's brief names. Stay close to
 the traditional version: same characters, same plot, same ending. Do not invent anything essential. Tell it in
 modern, lively English, respectful of faith and culture. If you are not sure about the plot, answer with
 "geeignet": false. Give the story a short "titel".
@@ -296,7 +298,7 @@ mood). It must not look like a real event: no real people, no real companies, no
 dates. Invented places and names are allowed.
 What makes it good: ONE concrete named place, ONE main character (or "you"), sensory details (sounds, smells,
 light), every scene raises the tension, and the last scene brings a surprising twist.
-No generic sentences like "In ancient times …" or "Ghosts still haunt it today". Creepy or thrilling yes, but no
+No generic sentences like "In ancient times …" or "To this day nobody knows …". Thrilling yes, but no
 gore, no violence against children, no sexual content. Also give the story a short "titel".
 """,
 }
@@ -306,11 +308,11 @@ REGELN_EN = """Rules:
   character). Ideally a detail from the twist that makes people curious without giving it away.
 - {szenen} scenes with 12 to 18 words each, every scene one complete, vivid sentence. {bogen}
   No filler. Only simple, natural English words that people would actually say.
-  Write so a 12-year-old understands it: technical terms (e.g. names of hormones, brain regions, geological
-  periods) at most one per scene, and only if it is explained simply in the same sentence.
+  Write so a 12-year-old understands it (unless the brief names another audience): technical terms at most one
+  per scene, and only if it is explained simply in the same sentence.
   The hook is a sentence of wonder or curiosity for everyone, not a technical statement.
 - "frage": a short question to the viewers, at most 8 words, ending with "?". It refers to something that
-  really happens in the scenes. Everything the hook and the question promise (e.g. a scream, a curse) must
+  really happens in the scenes. Everything the hook and the question promise (e.g. a secret, a discovery) must
   actually appear in the story.
 - Short sentences for reading aloud, numbers as digits, no emojis. Every sentence ends with . ? or !
 - Exactly 1 keyword per scene in *asterisks* (it gets highlighted in colour): the most important noun or the
@@ -343,31 +345,27 @@ Answer ONLY with JSON: {"falsch": [numbers], "gruende": ["short reason per numbe
 
 IDEEN_EN = {
     "wikipedia": ('Name {n} specific titles of ENGLISH Wikipedia articles (exactly as the article title) that make '
-                  'a gripping short, true story and fit the account exactly. Only single events, places, cases, '
-                  'discoveries or stories, no broad topics (e.g. not "Bible" but "Noah\'s Ark"), no lists, no living '
-                  'private individuals. JSON: {{"ideen": [{{"titel": "..."}}]}}'),
-    "nacherzaehlung": ('Name {n} well-known traditional stories that fit the account description exactly (depending '
-                       'on the account from legends, fairy tales, myths, fables, folklore or, only for faith '
-                       'accounts, the Bible). For Bible stories put the exact Bible reference in "stelle" (e.g. '
-                       '"Luke 15:11-32" or "Genesis 6-9"), otherwise the origin (e.g. "Brothers Grimm", "Greek '
-                       'mythology", "Aesop"). As "titel" use the well-known English title (e.g. "Hansel and Gretel", '
-                       '"The Pied Piper of Hamelin"). JSON: {{"ideen": [{{"titel": "...", "stelle": "..."}}]}}'),
-    "wissen": ('Name {n} specific topics for one short knowledge Reel each that fit the account exactly: tips, small '
-               'how-tos or surprising facts. Match the kind to the topic: for subject topics, amazing facts about '
-               'something specific (e.g. "How fast was Tyrannosaurus?"), for practical topics, tips (e.g. "3 mistakes '
-               'when boiling potatoes"). No formats like "myths" or "myth vs. truth", no questions to the user about '
-               'their own photos or things. For factual knowledge (e.g. animals, history, nature, technology, space) '
-               'put the title of the ENGLISH Wikipedia article containing the facts in "wikipedia" (e.g. '
-               '"Tyrannosaurus"). For a travel destination put the place or region in "reiseziel" (e.g. "Lisbon"). '
-               'For practical tips without a fitting article leave both empty. '
+                  'a gripping short, true story and fit the user\'s brief exactly. Only single events, places, cases, '
+                  'people, discoveries or stories, no broad topics and no lists, no living private individuals. '
+                  'JSON: {{"ideen": [{{"titel": "..."}}]}}'),
+    "nacherzaehlung": ('Name {n} well-known traditional stories (legends, myths, tales, parables, fables, folklore …) '
+                       'from exactly the tradition, culture or collection the user\'s brief asks for. In "stelle" put '
+                       'the exact origin or reference (collection, author, chapter or source passage). As "titel" use '
+                       'the usual English title.{bibel} JSON: {{"ideen": [{{"titel": "...", "stelle": "..."}}]}}'),
+    "wissen": ('Name {n} specific topics for one short knowledge Reel each that fit the user\'s brief exactly: tips, '
+               'small how-tos or surprising facts, whatever the brief asks for. Each topic is ONE concrete thing, not '
+               'a broad field. No formats like "myths" or "myth vs. truth", no questions to the user about their own '
+               'photos or things. For factual knowledge put the title of the ENGLISH Wikipedia article that contains '
+               'exactly these facts in "wikipedia" (the article must be about this very thing). For a travel destination '
+               'put the place or region in "reiseziel". Otherwise leave both empty. '
                'JSON: {{"ideen": [{{"titel": "...", "wikipedia": "article title or empty", '
                '"reiseziel": "place or empty"}}]}}'),
 }
 
 
 def system_prompt(thema, quelle="wikipedia", szenen=6, beschreibung=""):
-    zusatz = p(f"Beschreibung des Accounts: {beschreibung}\n", f"Account description: {beschreibung}\n") \
-        if beschreibung else ""
+    zusatz = p(f'AUFTRAG DES NUTZERS (das Wichtigste):\n"""{beschreibung}"""\n\n',
+               f'THE USER\'S BRIEF (the most important part):\n"""{beschreibung}"""\n\n') if beschreibung else ""
     b = BOGEN if INHALT_DE else BOGEN_EN
     bogen = b["wissen"] if quelle.startswith("wissen") else (
         b["nacherzaehlung"] if quelle.startswith("nacherzaehlung") else b["geschichte"])
@@ -627,6 +625,41 @@ def faktencheck(skript, quelltext, chat, modell):
             for i, n in enumerate(falsch)]
 
 
+AUFTRAGSCHECK = """Du prüfst, ob ein Reel-Skript den Auftrag eines Nutzers erfüllt.
+Auftrag des Nutzers:
+\"\"\"{auftrag}\"\"\"
+Antworte "passt": false NUR bei deutlichen Verstößen: anderes Thema als verlangt, etwas, das der Nutzer ausschließt,
+ein ganz anderer Ton oder eine ganz andere Zielgruppe als verlangt, eine andere Erzählweise als ausdrücklich verlangt.
+Kleinigkeiten, Stil und Formulierungen sind KEIN Verstoß. Im Zweifel "passt": true.
+Antworte NUR mit JSON: {{"passt": true, "grund": "kurz"}}"""
+
+AUFTRAGSCHECK_EN = """You check whether a Reel script fulfils a user's brief.
+The user's brief:
+\"\"\"{auftrag}\"\"\"
+Answer "passt": false ONLY for clear violations: a different topic than requested, something the user excludes,
+a completely different tone or audience than requested, a different storytelling style than explicitly requested.
+Details, style and wording are NOT violations. When in doubt, "passt": true.
+Answer ONLY with JSON: {{"passt": true, "grund": "short"}}"""
+
+
+def auftragscheck(skript, auftrag, chat, modell):
+    """Leer, wenn das Skript zum Auftrag des Nutzers passt, sonst der Grund. Ohne Antwort gilt es als passend."""
+    if not str(auftrag or "").strip():
+        return ""
+    teile = [skript["hook"]["text"]] + [x["text"] for x in skript["szenen"]] + [skript.get("frage", "")]
+    nachrichten = [{"role": "system", "content": p(AUFTRAGSCHECK, AUFTRAGSCHECK_EN).format(auftrag=auftrag[:1500])},
+                   {"role": "user", "content": "\n".join(teile)}]
+    try:
+        daten = _json_aus(chat(nachrichten, modell))
+    except KitFehler:
+        raise
+    except Exception:  # noqa: BLE001 - Prüfung nicht möglich, dann gilt das Skript
+        return ""
+    if daten.get("passt", True) is False:
+        return str(daten.get("grund") or p("passt nicht zum Auftrag", "does not fit the brief"))[:200]
+    return ""
+
+
 def skript_schreiben(g, titel, text, chat=None, quelle="wikipedia"):
     """Gibt (skript, None) oder (None, Grund) zurück. Bei quelle="fiktion" ist text die Anregung."""
     fremd = _fremdsprachig(text)
@@ -662,7 +695,7 @@ def skript_schreiben(g, titel, text, chat=None, quelle="wikipedia"):
     else:
         modelle = ["test"]
     fehler = []
-    nochmal_gefragt = bilder_gefragt = False
+    bilder_gefragt = auftrag_gefragt = False
     for modell in modelle:
         for _ in range(2):
             try:
@@ -675,18 +708,6 @@ def skript_schreiben(g, titel, text, chat=None, quelle="wikipedia"):
                     break  # Modell nicht verfügbar
                 continue
             if not skript.get("geeignet", True):
-                if quelle == "wissen_text" and not nochmal_gefragt:
-                    # Artikel passt nur grob: lieber die spannendsten Fakten daraus als gar kein Reel
-                    nochmal_gefragt = True
-                    nachrichten = nachrichten[:2] + [
-                        {"role": "assistant", "content": json.dumps(skript, ensure_ascii=False)},
-                        {"role": "user", "content": p(
-                            "Dann wähle stattdessen die staunenswertesten Fakten, die IM ARTIKEL stehen und zum "
-                            "Account passen, und gib dem Reel einen neuen passenden \"titel\". \"geeignet\": true. "
-                            "Nur JSON.",
-                            "Then pick the most amazing facts that ARE IN THE ARTICLE and fit the account instead, "
-                            "and give the Reel a new fitting \"titel\". \"geeignet\": true. JSON only.")}]
-                    continue
                 return None, PASST_NICHT + f": {skript.get('grund', '')}"
             probleme = pruefen(skript, g.get("szenen", 6))
             if not probleme and not bilder_gefragt:
@@ -707,13 +728,25 @@ def skript_schreiben(g, titel, text, chat=None, quelle="wikipedia"):
                     probleme = [t("Diese Aussagen stimmen nicht mit dem Quelltext überein, nur Fakten aus dem Text "
                                   "verwenden: ", "These statements do not match the source text, use only facts "
                                   "from the text: ") + "; ".join(falsch)]
+            if not probleme and g.get("beschreibung"):
+                grund = auftragscheck(skript, g["beschreibung"], chat, modell)
+                if grund and auftrag_gefragt:
+                    print(t("  Passt nicht zum Auftrag: ", "  Does not fit the brief: ") + grund)
+                    return None, PASST_NICHT + f": {grund}"
+                if grund:  # einmal neu schreiben lassen, mit dem Grund
+                    auftrag_gefragt = True
+                    print(t("  Auftrag nicht erfüllt, schreibe neu: ", "  Brief not met, rewriting: ") + grund)
+                    probleme = [p("Das Skript erfüllt den Auftrag des Nutzers nicht: ", "The script does not meet the "
+                                  "user's brief: ") + grund + p(". Schreibe es so, dass es genau zum Auftrag passt",
+                                                                 ". Rewrite it so it fits the brief exactly")]
             if not probleme:
                 skript = aufraeumen(skript)
                 if g.get("lektorat", True):
                     from . import lektorat
 
                     pruef_text = text if quelle in GEPRUEFTE_QUELLEN or quelle == "eigene_texte" else None
-                    skript = aufraeumen(lektorat.lektorieren(skript, chat, modell, pruef_text, g.get("szenen", 6)))
+                    skript = aufraeumen(lektorat.lektorieren(skript, chat, modell, pruef_text, g.get("szenen", 6),
+                                                             auftrag=g.get("beschreibung", "")))
                 return skript, None
             fehler.append(f"{modell}: {'; '.join(probleme[:2])}")
             nachrichten = nachrichten[:2] + [
@@ -740,28 +773,43 @@ def _fremdsprachig(text):
 
 IDEEN = {
     "wikipedia": ('Nenne {n} konkrete Titel von DEUTSCHEN Wikipedia-Artikeln (genau wie der Artikeltitel), über die '
-                  'man eine spannende kurze, wahre Geschichte erzählen kann und die genau zum Account passen. '
-                  'Nur einzelne Ereignisse, Orte, Fälle, Entdeckungen oder Erzählungen, keine Oberbegriffe '
-                  '(z.B. nicht "Bibel", sondern "Arche Noah"), keine Listen, keine lebenden Privatpersonen. '
-                  'JSON: {{"ideen": [{{"titel": "..."}}]}}'),
-    "nacherzaehlung": ('Nenne {n} bekannte, überlieferte Geschichten, die genau zur Beschreibung des Accounts '
-                       'passen (je nach Account aus Sagen, Märchen, Mythen, Fabeln, Legenden oder, nur bei '
-                       'Glaubens-Accounts, aus der Bibel). Bei Bibelgeschichten in "stelle" '
-                       'die genaue Bibelstelle (z.B. "Lukas 15,11-32" oder "1. Mose 6-9"), sonst die Herkunft '
-                       '(z.B. "Brüder Grimm", "griechische Mythologie", "Äsop"). Als "titel" den bekannten '
-                       'deutschen Titel (z.B. "Hänsel und Gretel", "Der Rattenfänger von Hameln"). '
+                  'man eine spannende kurze, wahre Geschichte erzählen kann und die genau zum Auftrag des Nutzers passen. '
+                  'Nur einzelne Ereignisse, Orte, Fälle, Personen, Entdeckungen oder Erzählungen, keine Oberbegriffe und '
+                  'keine Listen, keine lebenden Privatpersonen. JSON: {{"ideen": [{{"titel": "..."}}]}}'),
+    "nacherzaehlung": ('Nenne {n} bekannte, überlieferte Geschichten (Sagen, Mythen, Märchen, Gleichnisse, Fabeln, '
+                       'Legenden …) aus genau der Überlieferung, Kultur oder Sammlung, die der Auftrag des Nutzers '
+                       'verlangt. In "stelle" die genaue Herkunft oder Fundstelle (Sammlung, Autor, Kapitel oder '
+                       'Textstelle). Als "titel" den üblichen deutschen Titel.{bibel} '
                        'JSON: {{"ideen": [{{"titel": "...", "stelle": "..."}}]}}'),
-    "wissen": ('Nenne {n} konkrete Themen für je ein kurzes Wissens-Reel, die genau zum Account passen: Tipps, '
-               'kleine Anleitungen oder überraschende Fakten. Passe die Art an das Thema an: bei Sachthemen '
-               'staunenswerte Fakten über etwas Konkretes (z.B. "Wie schnell war der Tyrannosaurus?"), bei '
-               'praktischen Themen Tipps (z.B. "3 Fehler beim Kartoffeln kochen"). Keine Formate wie "Irrtümer" '
-               'oder "Mythos und Wahrheit", keine Fragen an den Nutzer über seine eigenen Fotos oder Dinge. Geht es um Sachwissen (z.B. Tiere, Geschichte, Natur, Technik, '
-               'Weltraum), trage in "wikipedia" den Titel des DEUTSCHEN Wikipedia-Artikels ein, in dem die Fakten '
-               'stehen (z.B. "Tyrannosaurus"). Geht es um ein Reiseziel, trage in "reiseziel" den Ort oder die '
-               'Region ein (z.B. "Lissabon"). Bei praktischen Tipps ohne passenden Artikel beides leer lassen. '
+    "wissen": ('Nenne {n} konkrete Themen für je ein kurzes Wissens-Reel, die genau zum Auftrag des Nutzers passen: '
+               'Tipps, kleine Anleitungen oder überraschende Fakten, je nachdem, was der Auftrag verlangt. Jedes Thema '
+               'ist EINE konkrete Sache, kein Oberbegriff. Keine Formate wie "Irrtümer" oder "Mythos und Wahrheit", '
+               'keine Fragen an den Nutzer über seine eigenen Fotos oder Dinge. Geht es um Sachwissen, trage in '
+               '"wikipedia" den Titel des DEUTSCHEN Wikipedia-Artikels ein, in dem genau diese Fakten stehen (der '
+               'Artikel muss von genau dieser Sache handeln). Geht es um ein Reiseziel, trage in "reiseziel" den Ort '
+               'oder die Region ein. Sonst beides leer lassen. '
                'JSON: {{"ideen": [{{"titel": "...", "wikipedia": "Artikeltitel oder leer", '
                '"reiseziel": "Ort oder leer"}}]}}'),
 }
+
+GLAUBENSWOERTER = re.compile(r"bibel|bible|biblisch|biblic|glaube|faith|christ|jesus|gott\b|god\b|gospel|evangeli|"
+                             r"kirche|church|psalm|religi|biblia|bíblia|dios|deus|dieu|dio\b|kerk|bijbel|pismo|kościół|"
+                             r"incil|tevrat", re.I)
+
+
+def glaubensthema(beschreibung):
+    """True, wenn der Auftrag des Nutzers von Glauben oder Bibel handelt. Nur dann erwähnen die KI-Anweisungen
+    Bibelstellen (Wortlaut aus der beiliegenden Bibel), sonst bleiben sie themenneutral."""
+    return bool(GLAUBENSWOERTER.search(str(beschreibung or "")))
+
+
+def _bibel_regel(g):
+    from . import bibel
+
+    if not bibel.VERFUEGBAR or not glaubensthema(g.get("beschreibung") or g.get("thema")):
+        return ""
+    return p(' Bei Bibelgeschichten in "stelle" die genaue Bibelstelle (z.B. "Kapitel,Vers-Vers").',
+             ' For Bible stories put the exact Bible reference in "stelle" (book chapter:verses).')
 
 
 def ideen(g, art, bisher, chat=None, n=8, zufall=random):
@@ -772,11 +820,11 @@ def ideen(g, art, bisher, chat=None, n=8, zufall=random):
                "You help plan an English-language Instagram account.\n"
                f"Account description: {g.get('beschreibung') or g.get('thema')}\n"
                f"Topic: {g.get('thema', '')}\nAnswer ONLY with JSON. Keep the JSON keys exactly as requested.")
-    auftrag = p(IDEEN[art], IDEEN_EN[art]).format(n=n) + p(
-        " Die Beispiele zeigen nur die Form, nicht das Thema. JEDE Idee muss eindeutig zum Thema und zur "
-        f"Beschreibung des Accounts passen: {g.get('beschreibung') or g.get('thema')}",
-        " The examples only show the format, not the topic. EVERY idea must clearly fit the topic and description "
-        f"of the account: {g.get('beschreibung') or g.get('thema')}")
+    auftrag = p(IDEEN[art], IDEEN_EN[art]).format(n=n, bibel=_bibel_regel(g)) + p(
+        " JEDE Idee muss eindeutig zum Auftrag des Nutzers passen, so wie er ihn formuliert hat, auch zu dem, was er "
+        f"ausschließt. Auftrag: {g.get('beschreibung') or g.get('thema')}",
+        " EVERY idea must clearly fit the user's brief as written, including what it excludes. "
+        f"Brief: {g.get('beschreibung') or g.get('thema')}")
     if bisher:
         auftrag += p(" Diese gab es schon, schlage andere vor: ", " These were already used, suggest others: ") \
             + "; ".join(list(bisher)[-60:])

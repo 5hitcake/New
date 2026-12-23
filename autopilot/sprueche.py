@@ -15,15 +15,15 @@ from .sprache import INHALT, ausgabesprache_regel, c, p, t
 
 SYSTEM = """Du schreibst die Texte für Bild-Posts eines deutschsprachigen Instagram-Accounts.
 
-Beschreibung des Accounts: {beschreibung}
+Auftrag des Nutzers (verbindlich, geht allen Regeln vor außer der Länge):
+«{beschreibung}»
 Thema: {thema}
 Ton: {stil}
 
 Regeln:
-- Keine Zahlen, Rekorde, Jahreszahlen oder Tatsachenbehauptungen über Natur, Geschichte, Technik oder
-  Wissenschaft (dafür gibt es die Quelle "Fakten"). Schreibe Gedanken, Tipps, Fragen oder Motivation.
-- Ein eigener, neu formulierter kurzer Text, der zum Account passt: je nach Thema ein Spruch, ein Tipp,
-  eine Frage oder ein Gedanke. 6 bis 22 Wörter, höchstens 150 Zeichen.
+- Was für Texte das sind (Spruch, Tipp, Frage, Gedanke, Witz, Zitat-artiger Satz …), bestimmt der Auftrag.
+- Keine erfundenen Zahlen, Rekorde, Jahreszahlen oder Tatsachenbehauptungen (dafür gibt es die Quelle "Fakten").
+- Ein eigener, neu formulierter kurzer Text, der genau zum Auftrag passt. 6 bis 22 Wörter, höchstens 150 Zeichen.
 - Kein Zitat einer realen Person, kein Autor, keine Anführungszeichen, keine Emojis, keine Hashtags im Text.
 - Muss als Bild ohne weitere Erklärung verständlich sein.
 - Nichts Beleidigendes, keine Gesundheits- oder Finanzversprechen.
@@ -35,24 +35,22 @@ Die hashtags: 4 bis 6 passende deutsche Hashtags, klein geschrieben."""
 
 SYSTEM_ZITATE = """Du wählst für einen deutschsprachigen Instagram-Account jeden Tag ein ECHTES Zitat aus.
 
-Beschreibung des Accounts: {beschreibung}
+Auftrag des Nutzers (verbindlich):
+«{beschreibung}»
 Thema: {thema}
 Ton: {stil}
 
 Regeln:
-- Das Zitat muss genau zum Thema und Ton des Accounts passen. Bibelverse NUR, wenn es im Account um
-  Glauben, Bibel oder Christentum geht. Sonst Zitate von Dichtern, Denkern, Schriftstellern, Forschern
-  oder Sprichwörter, die zum Thema passen.
+- Das Zitat muss genau zum Auftrag passen: von Personen, Werken oder Sprichwörtern, die der Auftrag verlangt
+  oder die zu ihm passen.
 - Nur echte, sicher belegte Texte. Nichts erfinden, nichts umformulieren, keine Zitate zuschreiben, bei
   denen du unsicher bist.
-- Bibelverse: trage in "stelle" die genaue Stelle ein (z.B. "Psalm 23,1", "Römer 8,28", "Jesaja 41,10"),
-  am besten 1 Vers, höchstens 2. Der Wortlaut wird automatisch aus der Lutherbibel 1912 übernommen.
-- Andere Zitate: nur von Personen, die vor mehr als 70 Jahren gestorben sind, oder bekannte Sprichwörter.
+{bibel_regel}- Andere Zitate: nur von Personen, die vor mehr als 70 Jahren gestorben sind, oder bekannte Sprichwörter.
   Name in "autor" (bei Sprichwörtern: "Sprichwort"), Text in der bekannten deutschen Fassung.
 - Höchstens 25 Wörter, kurze Zitate wirken auf Bildern am besten. Wähle Texte, die allein, ohne Zusammenhang, verständlich und berührend sind.
 - Abwechslungsreich, nicht ähnlich zu den bisherigen.
 
-Antworte NUR mit JSON: {{"text": "...", "stelle": "Bibelstelle oder leer", "autor": "Name oder leer",
+Antworte NUR mit JSON: {{"text": "...", "stelle": "Fundstelle (z.B. Werk) oder leer", "autor": "Name oder leer",
  "kategorie": "ein Wort", "hashtags": ["#...", "#...", "#...", "#..."],
  "bild": "englische Bildbeschreibung passend zum Text, 10 bis 20 Wörter, ohne Text im Bild, keine realen Personen"}}
 Die hashtags: 4 bis 6 passende deutsche Hashtags, klein geschrieben."""
@@ -77,15 +75,15 @@ Antworte NUR mit JSON: {{"text": "...", "kategorie": "ein Wort", "hashtags": ["#
 
 SYSTEM_EN = """You write the texts for image posts of an English-language Instagram account.
 
-Account description: {beschreibung}
+The user's brief (binding, comes before all rules except length):
+«{beschreibung}»
 Topic: {thema}
 Tone: {stil}
 
 Rules:
-- No numbers, records, years or factual claims about nature, history, technology or science (there is the
-  "facts" source for that). Write thoughts, tips, questions or motivation.
-- An original, freshly worded short text that fits the account: depending on the topic a saying, a tip,
-  a question or a thought. 6 to 22 words, at most 150 characters.
+- What kind of texts these are (saying, tip, question, thought, joke, quote-like line …) is decided by the brief.
+- No invented numbers, records, years or factual claims (there is the "facts" source for that).
+- An original, freshly worded short text that fits the brief exactly. 6 to 22 words, at most 150 characters.
 - No quote of a real person, no author, no quotation marks, no emojis, no hashtags in the text.
 - Must be understandable as an image without any further explanation.
 - Nothing offensive, no health or financial promises.
@@ -97,24 +95,21 @@ The hashtags: 4 to 6 fitting English hashtags, lowercase."""
 
 SYSTEM_ZITATE_EN = """Every day you pick ONE REAL quote for an English-language Instagram account.
 
-Account description: {beschreibung}
+The user's brief (binding):
+«{beschreibung}»
 Topic: {thema}
 Tone: {stil}
 
 Rules:
-- The quote must fit the account's topic and tone exactly. Bible verses ONLY if the account is about faith,
-  the Bible or Christianity. Otherwise quotes from poets, thinkers, writers, scientists or proverbs that fit
-  the topic.
+- The quote must fit the brief exactly: by people, works or proverbs the brief asks for or that fit it.
 - Only real, well-documented texts. Invent nothing, reword nothing, do not attribute quotes you are unsure about.
-- Bible verses: put the exact reference in "stelle" (e.g. "Psalm 23:1", "Romans 8:28", "Isaiah 41:10"),
-  ideally 1 verse, at most 2. The wording is taken automatically from the World English Bible.
-- Other quotes: only from people who died more than 70 years ago, or well-known proverbs.
+{bibel_regel}- Other quotes: only from people who died more than 70 years ago, or well-known proverbs.
   Name in "autor" (for proverbs: "Proverb"), text in its well-known English wording.
 - At most 25 words; short quotes work best on images. Choose texts that are understandable and moving on their
   own, without context.
 - Varied, not similar to the previous ones.
 
-Answer ONLY with JSON: {{"text": "...", "stelle": "Bible reference or empty", "autor": "name or empty",
+Answer ONLY with JSON: {{"text": "...", "stelle": "source reference (e.g. work) or empty", "autor": "name or empty",
  "kategorie": "one word", "hashtags": ["#...", "#...", "#...", "#..."],
  "bild": "image description in English matching the text, 10 to 20 words, no text in the image, no real people"}}
 The hashtags: 4 to 6 fitting English hashtags, lowercase."""
@@ -146,7 +141,21 @@ def _ohne_bibel():
 
 
 SYSTEM = p(SYSTEM, SYSTEM_EN) + ausgabesprache_regel()
-SYSTEM_ZITATE = p(SYSTEM_ZITATE, SYSTEM_ZITATE_EN) + _ohne_bibel() + ausgabesprache_regel()
+SYSTEM_ZITATE = p(SYSTEM_ZITATE, SYSTEM_ZITATE_EN) + ausgabesprache_regel()
+
+
+def bibel_regel(beschreibung):
+    """Bibelverse kommen nur in die Anweisung, wenn der Auftrag von Glauben handelt (themenneutral sonst)."""
+    from . import bibel, geschichten
+
+    if not geschichten.glaubensthema(beschreibung):
+        return ""
+    if not bibel.VERFUEGBAR:
+        return _ohne_bibel().strip() + "\n"
+    return p("- Bibelverse: trage in \"stelle\" die genaue Stelle ein, am besten 1 Vers, höchstens 2. Der Wortlaut "
+             "wird automatisch aus der Lutherbibel 1912 übernommen.\n",
+             "- Bible verses: put the exact reference in \"stelle\", ideally 1 verse, at most 2. The wording is taken "
+             "automatically from the World English Bible.\n")
 SYSTEM_FAKTEN = p(SYSTEM_FAKTEN, SYSTEM_FAKTEN_EN) + ausgabesprache_regel()
 
 MERKEN = 400
@@ -194,9 +203,14 @@ def _wikiquote(text, autor, http):
             f"This quote is not documented on Wikiquote for {titel} (or misattributed). "
             f"Pick one of these documented quotes by {titel} WORD FOR WORD (or another person):\n- {auswahl}"))
     raise ValueError(p(f"Zu \"{autor}\" gibt es auf Wikiquote keine belegten Zitate. Wähle ein bekanntes Zitat "
-                       "einer bekannten Person (oder einen Bibelvers).",
+                       "einer bekannten Person, das zum Auftrag passt.",
                        f"Wikiquote has no documented quotes for \"{autor}\". Pick a well-known quote by a "
-                       "well-known person (or a Bible verse)."))
+                       "well-known person that fits the brief."))
+
+
+def _bibel_gemeint(autor, daten):
+    """Steht im Feld autor eine Bibelstelle ("Psalm 23,1")? Nur dann, wenn es nicht einfach ein Name ist."""
+    return bool(re.search(r"\d", autor))
 
 
 def _pruefen(daten, zitat=False, http=None):
@@ -206,8 +220,9 @@ def _pruefen(daten, zitat=False, http=None):
         from . import bibel
 
         stelle = str(daten.get("stelle") or "").strip()
-        if not stelle and bibel.ist_stelle(str(daten.get("autor") or "")):
-            stelle = str(daten["autor"])
+        autor_feld = str(daten.get("autor") or "")
+        if not bibel.stelle_lesen(stelle):  # "stelle" kann auch ein Werk sein; Bibelstellen erkennt das Kit
+            stelle = autor_feld if bibel.stelle_lesen(autor_feld) and _bibel_gemeint(autor_feld, daten) else ""
         if stelle and not bibel.VERFUEGBAR:
             raise ValueError("Bible verses are not possible in this language. Pick a quote by a person or a "
                              "proverb instead, \"stelle\" empty.")
@@ -341,6 +356,7 @@ def ki_spruch(cfg, verlauf, chat=None, http=None):
               else p("Schreibe den ersten Spruch.", "Write the first text."))
     nachrichten = [{"role": "system", "content": (SYSTEM_ZITATE if zitat else SYSTEM).format(
                         beschreibung=cfg.get("beschreibung") or tx["thema"], thema=tx["thema"],
+                        bibel_regel=bibel_regel(cfg.get("beschreibung") or tx["thema"]),
                         stil=tx["stil"] or p("kurz, direkt, in der Du-Form", "short, direct, speaking to \"you\""))},
                    {"role": "user", "content": p("Bisherige Sprüche (nicht wiederholen):\n- ",
                                                  "Previous texts (do not repeat):\n- ")
