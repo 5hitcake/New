@@ -225,8 +225,8 @@ geschichten:
   #   Spanisch: alvaro, elvira (ES), jorge, dalia (MX), tomas, elena (AR), gonzalo, salome (CO)
   #   Französisch: henri, remy, denise, eloise, vivienne (FR), antoine, sylvie (CA)
   #   Italienisch: diego, giuseppe, elsa, isabella
-  #   Portugiesisch: antonio, francisca, thalita (BR), duarte, raquel (PT)
-  #   Niederländisch: maarten, colette, fenna (NL), arnaud, dena (BE)
+  #   Portugiesisch: antonio, francisca, thalita (BR), duarte (PT)
+  #   Niederländisch: arnaud (m, BE), colette, fenna (NL), dena (BE)
   #   Polnisch: marek, zofia     Türkisch: ahmet, emel
   #   "aus" = kein Sprecher, nur Untertitel und Musik
   sprecher: "killian"
