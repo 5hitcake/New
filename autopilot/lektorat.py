@@ -107,13 +107,16 @@ gleiche Schlüssel, gleiche Anzahl Szenen.
 {auftrag}
 1. Sprache: fehlerfreies, natürliches Deutsch, wie man es erzählen würde. Korrigiere jeden Grammatik- und
    Rechtschreibfehler, jedes erfundene Wort und jede holprige Übersetzung. Einfache Wörter, kurze Sätze zum Vorlesen.
-2. Roter Faden: Jede Szene knüpft an die vorige an (Übergänge wie "Doch", "Kurz darauf", "Das Problem:"),
-   niemand muss raten, wer gemeint ist. Keine Aufzählung loser Fakten, keine Zusammenfassungen wie
-   "In diesem Video …". Jede Szene EIN bildhafter Satz mit 12 bis 18 Wörtern.
+2. Roter Faden: Jede Szene baut auf der vorigen auf, niemand muss raten, wer gemeint ist. Ein Übergangswort
+   nur, wenn es inhaltlich stimmt: "doch/aber" nur bei einem echten Gegensatz, "danach/kurz darauf" nur bei
+   einer zeitlichen Folge. Lieber gar kein Übergangswort als ein falsches. Keine Wiederholungen, keine
+   Zusammenfassungen wie "In diesem Video …". Szene 1 wiederholt den Hook nicht, sondern führt ihn weiter.
+   Jede Szene EIN bildhafter Satz mit 12 bis 18 Wörtern.
 3. hook.text: EIN Satz mit 6 bis 14 Wörtern, der sofort neugierig macht: ein konkretes, überraschendes Detail
    aus GENAU diesem Skript, keine Frage, keine Zusammenfassung.
-4. "frage": kurze Frage (höchstens 8 Wörter, endet mit "?") zu etwas, das in den Szenen vorkommt, die man
-   leicht beantworten kann (z.B. Entweder-oder oder "Hättest du …?").
+4. "frage": kurze Frage (höchstens 8 Wörter, endet mit "?") zu etwas, das in den Szenen vorkommt. Die
+   Zuschauer beantworten sie mit ihrer Meinung, Erfahrung oder Vermutung (z.B. Entweder-oder oder "Hättest
+   du …?"). Nie eine Frage, deren Antwort schon im Video steht.
 5. Inhalt: Ändere KEINE Fakten, Namen, Zahlen, Orte oder Ereignisse und erfinde nichts dazu. Lass die Felder
    "bild", "titel" und "hashtags" genau so, wie sie sind. Pro Szene genau 1 Schlüsselwort in *Sternchen*.
 6. Länge: Jede Szene bleibt bei 12 bis 18 Wörtern (zähle nach!), der Hook bei 6 bis 14 Wörtern.
@@ -126,13 +129,15 @@ of scenes.
 {auftrag}
 1. Language: flawless, natural {sprache}, the way a person would tell it. Fix every grammar or spelling error,
    every invented word and every clumsy translation. Simple words, short sentences for reading aloud.
-2. Common thread: every scene connects to the one before (transitions like "But", "Soon after", "The problem:"),
-   nobody has to guess who is meant. No list of loose facts, no summaries like "In this video …". Every scene
-   ONE vivid sentence of 12 to 18 words.
+2. Common thread: every scene builds on the one before, nobody has to guess who is meant. Use a linking word
+   only when it is true: "but" only for a real contrast, "then/soon after" only for a sequence in time. No linking
+   word is better than a wrong one. No repetition, no summaries like "In this video …". Scene 1 does not repeat
+   the hook, it takes it further. Every scene ONE vivid sentence of 12 to 18 words.
 3. hook.text: ONE sentence of 6 to 14 words that makes people curious at once: a concrete, surprising detail
    from EXACTLY this script, not a question, not a summary.
-4. "frage": a short question (at most 8 words, ends with "?") about something that happens in the scenes and is
-   easy to answer (e.g. either/or or "Would you have …?").
+4. "frage": a short question (at most 8 words, ends with "?") about something in the scenes. Viewers answer it
+   with their opinion, experience or guess (e.g. either/or or "Would you have …?"). Never a question whose answer
+   is already in the video.
 5. Content: change NO facts, names, numbers, places or events and invent nothing. Leave the fields "bild",
    "titel" and "hashtags" exactly as they are. Exactly 1 keyword per scene in *asterisks*.
 6. Length: every scene stays at 12 to 18 words (count them!), the hook at 6 to 14 words. Rephrase rather than

@@ -210,8 +210,9 @@ REGELN = """Regeln:
   höchstens einer pro Szene und nur, wenn er im selben Satz einfach erklärt wird.
   Der Hook ist ein Staun- oder Neugier-Satz für alle, kein Fachsatz.
 - "frage": kurze Frage an die Zuschauer, höchstens 8 Wörter, endet mit "?". Sie bezieht sich auf etwas,
-  das in den Szenen wirklich vorkommt. Alles, was Hook und Frage ankündigen (z.B. ein Geheimnis, eine Entdeckung),
-  muss in der Geschichte auch auftauchen.
+  das in den Szenen wirklich vorkommt, und die Zuschauer beantworten sie mit Meinung, Erfahrung oder Vermutung,
+  nie eine Frage, deren Antwort schon im Video steht. Alles, was Hook und Frage ankündigen (z.B. ein Geheimnis,
+  eine Entdeckung), muss in der Geschichte auch auftauchen. Szene 1 wiederholt den Hook nicht.
 - Kurze Sätze zum Vorlesen, Zahlen als Ziffern, keine Emojis. Jeder Satz endet mit . ? oder !
 - Pro Szene genau 1 Schlüsselwort in *Sternchen* (wird farbig hervorgehoben): das wichtigste
   Substantiv oder die Überraschung, kein Adjektiv wie "dunkel" oder "kalt".
@@ -312,8 +313,9 @@ REGELN_EN = """Rules:
   per scene, and only if it is explained simply in the same sentence.
   The hook is a sentence of wonder or curiosity for everyone, not a technical statement.
 - "frage": a short question to the viewers, at most 8 words, ending with "?". It refers to something that
-  really happens in the scenes. Everything the hook and the question promise (e.g. a secret, a discovery) must
-  actually appear in the story.
+  really happens in the scenes, and viewers answer it with their opinion, experience or guess, never a question
+  whose answer is already in the video. Everything the hook and the question promise (e.g. a secret, a discovery)
+  must actually appear in the story. Scene 1 does not repeat the hook.
 - Short sentences for reading aloud, numbers as digits, no emojis. Every sentence ends with . ? or !
 - Exactly 1 keyword per scene in *asterisks* (it gets highlighted in colour): the most important noun or the
   surprise, not an adjective like "dark" or "cold".
@@ -458,10 +460,20 @@ def pruefen(skript, soll=6):
                        "markieren, nicht extra anhängen",
                        f"scene {i}: a single word is dangling at the end. Mark the keyword inside the sentence "
                        "with *asterisks*, do not append it"))
+    if szenen and isinstance(szenen[0], dict) and _aehnlich(hook.get("text", ""), szenen[0].get("text", "")):
+        probleme.append(p("Szene 1 wiederholt den Hook. Führe die Geschichte stattdessen weiter",
+                          "Scene 1 repeats the hook. Take the story further instead"))
     frage = str(skript.get("frage", ""))
     if not frage.endswith("?") or _woerter(frage) > 10:
         probleme.append(p("frage muss kurz sein und mit ? enden", "frage must be short and end with ?"))
     return probleme
+
+
+def _aehnlich(a, b):
+    """True, wenn der zweite Satz fast nur aus den Wörtern des ersten besteht (Wiederholung)."""
+    wa = set(re.findall(r"[^\W\d_]{3,}|\d+", str(a).replace("*", "").lower()))
+    wb = set(re.findall(r"[^\W\d_]{3,}|\d+", str(b).replace("*", "").lower()))
+    return len(wa) >= 3 and len(wa & wb) >= 0.7 * len(wa)
 
 
 def bild_probleme(skript):
