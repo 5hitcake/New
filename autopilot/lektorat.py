@@ -104,7 +104,7 @@ def hinweise(skript):
 LEKTORAT = """Du bist Lektor und Muttersprachler und schreibst die besten Skripte für Instagram-Reels.
 Du bekommst ein fertiges Reel-Skript (JSON). Überarbeite es und antworte NUR mit dem vollständigen JSON,
 gleiche Schlüssel, gleiche Anzahl Szenen.
-
+{auftrag}
 1. Sprache: fehlerfreies, natürliches Deutsch, wie man es erzählen würde. Korrigiere jeden Grammatik- und
    Rechtschreibfehler, jedes erfundene Wort und jede holprige Übersetzung. Einfache Wörter, kurze Sätze zum Vorlesen.
 2. Roter Faden: Jede Szene knüpft an die vorige an (Übergänge wie "Doch", "Kurz darauf", "Das Problem:"),
@@ -123,7 +123,7 @@ gleiche Schlüssel, gleiche Anzahl Szenen.
 LEKTORAT_EN = """You are an editor and native speaker of {sprache} and you write the best scripts for Instagram Reels.
 You get a finished Reel script (JSON). Improve it and answer ONLY with the complete JSON, same keys, same number
 of scenes.
-
+{auftrag}
 1. Language: flawless, natural {sprache}, the way a person would tell it. Fix every grammar or spelling error,
    every invented word and every clumsy translation. Simple words, short sentences for reading aloud.
 2. Common thread: every scene connects to the one before (transitions like "But", "Soon after", "The problem:"),
@@ -140,14 +140,18 @@ of scenes.
 {hinweise}"""
 
 
-def lektorieren(skript, chat, modell, quelltext=None, soll=None, ausgabe=print):
+def lektorieren(skript, chat, modell, quelltext=None, soll=None, ausgabe=print, auftrag=""):
     """Gibt das überarbeitete Skript zurück, oder das alte, wenn die Überarbeitung nichts taugt."""
     from . import geschichten
 
     alt = copy.deepcopy(skript)
     h = hinweise(skript)
     zusatz = ("\n" + p("Bitte besonders beachten:\n- ", "Pay special attention to:\n- ") + "\n- ".join(h)) if h else ""
-    system = p(LEKTORAT, LEKTORAT_EN).replace("{sprache}", INHALT_NAME).replace("{hinweise}", zusatz)
+    vorgabe = (p('Der Auftrag des Nutzers ist verbindlich (Ton, Zielgruppe, Erzählweise, Ausschlüsse) und geht den '
+                 'Punkten unten vor:\n"""', 'The user\'s brief is binding (tone, audience, storytelling style, '
+                 'exclusions) and comes before the points below:\n"""') + auftrag[:1500] + '"""\n') if auftrag else ""
+    system = p(LEKTORAT, LEKTORAT_EN).replace("{sprache}", INHALT_NAME).replace("{hinweise}", zusatz).replace(
+        "{auftrag}", vorgabe)
     felder = {k: skript[k] for k in ("titel", "hook", "szenen", "frage", "hashtags") if k in skript}
     nachrichten = [{"role": "system", "content": system},
                    {"role": "user", "content": json.dumps(felder, ensure_ascii=False)}]

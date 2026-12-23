@@ -26,8 +26,9 @@ content_language: "en"
 
 # ------------------------------------------------------------
 #  Your account in your own words (the most important part!)
-#  The AI derives topic, tone, image style and hashtags from it. 3 to 5 sentences:
-#  What is it about? For whom? Which tone? What should NOT appear?
+#  This is the binding brief for the AI: every text and every story is written from it and
+#  checked against it before posting. Be as detailed as you like:
+#  What is it about? For whom? Which tone? How is it told? What should NOT appear?
 # ------------------------------------------------------------
 account:
   description: ""

@@ -24,8 +24,9 @@ inhaltssprache: "de"
 
 # ------------------------------------------------------------
 #  Dein Account in eigenen Worten (das Wichtigste!)
-#  Daraus leitet die KI Thema, Ton, Bildstil und Hashtags ab. 3 bis 5 Sätze:
-#  Worum geht es? Für wen? Welcher Ton? Was soll es NICHT geben?
+#  Das ist der verbindliche Auftrag an die KI: Jeder Text und jede Geschichte wird danach
+#  geschrieben und vor dem Posten dagegen geprüft. Gern ausführlich:
+#  Worum geht es? Für wen? Welcher Ton? Wie wird erzählt? Was soll es NICHT geben?
 # ------------------------------------------------------------
 account:
   beschreibung: ""

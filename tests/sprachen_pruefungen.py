@@ -25,7 +25,9 @@ def test_ki_anweisungen_in_der_inhaltssprache():
     assert f"{INHALT_NAME} hashtags" in sprueche.SYSTEM
     ideen = p(geschichten.IDEEN["wikipedia"], geschichten.IDEEN_EN["wikipedia"])
     assert f"{INHALT_NAME.upper()} Wikipedia" in ideen
-    assert "Bible verses are NOT possible" in sprueche.SYSTEM_ZITATE
+    assert "Bible" not in sprueche.SYSTEM_ZITATE  # themenneutral
+    assert "Bible verses are NOT possible" in sprueche.bibel_regel("Versículos de la Biblia y fe")
+    assert sprueche.bibel_regel("Recetas de cocina") == ""
 
 
 def test_falsche_sprache_erkennen():

@@ -335,3 +335,35 @@ def test_bildbeschreibungen_englisch_und_ohne_schrift():
     probleme = geschichten.bild_probleme(skript)
     assert len(probleme) == 2 and "English" in probleme[0] or "Englisch" in probleme[0]
     assert "sign" in probleme[1]
+
+
+# ---------------------------------------------------------------- Auftrag des Nutzers
+
+def test_anweisungen_themenneutral():
+    from autopilot import sprueche
+
+    system = geschichten.system_prompt("Kochen", "nacherzaehlung", 6, "Italienische Familienrezepte und ihre Geschichten")
+    assert "Italienische Familienrezepte" in system and "verbindlich" in system
+    for wort in ("Bibel", "Grimm", "Geister", "Tyrannosaurus"):
+        assert wort not in system
+    assert sprueche.bibel_regel("Kochrezepte für Studenten") == ""
+    assert "Bibel" in sprueche.bibel_regel("Tägliche Bibelverse und Glaube")
+    assert geschichten.glaubensthema("Christliche Impulse") and not geschichten.glaubensthema("Kochen")
+
+
+def test_auftragscheck_laesst_neu_schreiben_und_lehnt_ab(monkeypatch):
+    monkeypatch.setattr(lektorat, "woerterbuch", lambda *a, **k: None)
+    skript = dict(SKRIPT, geeignet=True)
+    antworten = []
+
+    def chat(nachrichten, modell):
+        system = nachrichten[0]["content"]
+        antworten.append(system[:30])
+        if "erfüllt" in system or "Auftrag eines Nutzers" in system:
+            return json.dumps({"passt": False, "grund": "Thema verfehlt"})
+        return json.dumps(skript)
+
+    g = {"thema": "Kochen", "text_ki": "cloudflare", "szenen": 6, "beschreibung": "Kochrezepte", "lektorat": False}
+    ergebnis, grund = geschichten.skript_schreiben(g, "", "Erfinde etwas", chat, quelle="fiktion")
+    assert ergebnis is None and grund.startswith(geschichten.PASST_NICHT) and "Thema verfehlt" in grund
+    assert sum("Auftrag eines Nutzers" in a or "prüfst, ob" in a for a in antworten) == 2  # einmal neu geschrieben
