@@ -367,3 +367,15 @@ def test_auftragscheck_laesst_neu_schreiben_und_lehnt_ab(monkeypatch):
     ergebnis, grund = geschichten.skript_schreiben(g, "", "Erfinde etwas", chat, quelle="fiktion")
     assert ergebnis is None and grund.startswith(geschichten.PASST_NICHT) and "Thema verfehlt" in grund
     assert sum("Auftrag eines Nutzers" in a or "prüfst, ob" in a for a in antworten) == 2  # einmal neu geschrieben
+
+
+def test_titelsuche_nimmt_die_besten_treffer(monkeypatch):
+    gesehen = []
+    monkeypatch.setattr(geschichten, "_wiki", lambda params, lang, http: gesehen.append(params) or {})
+    geschichten.suchen("El enigma de las líneas de Nazca", beste=True)
+    assert gesehen[-1]["sroffset"] == 0
+
+
+def test_denkende_modelle_bekommen_mehr_platz():
+    assert geschichten._denkt("@cf/zai-org/glm-4.7-flash") and geschichten._denkt("@cf/google/gemma-4-26b-a4b-it")
+    assert not geschichten._denkt("@cf/meta/llama-3.3-70b-instruct-fp8-fast")
