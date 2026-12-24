@@ -74,9 +74,11 @@ def _wiki(params, lang, http=HTTP):
                       "Wikipedia is not reachable right now. The next run tries again."))
 
 
-def suchen(begriff, lang=WIKI, http=HTTP, zufall=random):
+def suchen(begriff, lang=WIKI, http=HTTP, zufall=random, beste=False):
+    """Suchtreffer. beste=True: die besten Treffer zuerst (für einen gesuchten Titel), sonst eine zufällige
+    Seite der Trefferliste (für Abwechslung bei Suchbegriffen)."""
     daten = _wiki({"action": "query", "list": "search", "srsearch": begriff, "srnamespace": 0,
-                   "sroffset": zufall.choice([0, 0, 20, 40]), "srlimit": 20}, lang, http)
+                   "sroffset": 0 if beste else zufall.choice([0, 0, 20, 40]), "srlimit": 20}, lang, http)
     praefix = _praefix(lang)
     return [praefix + x["title"] for x in daten.get("query", {}).get("search", [])]
 
@@ -534,6 +536,11 @@ def aufraeumen(skript):
     return skript
 
 
+def _denkt(modell):
+    """Modelle, die vor der Antwort "nachdenken": brauchen mehr Platz, sonst fehlt am Ende das JSON."""
+    return any(x in modell for x in ("gpt-oss", "glm-", "gemma-4", "qwq", "deepseek-r1"))
+
+
 def _cloudflare_chat(nachrichten, modell, http=HTTP):
     konto = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
     token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
@@ -542,7 +549,7 @@ def _cloudflare_chat(nachrichten, modell, http=HTTP):
         raise KitFehler(cloudflare_hinweis())
     resp = http.post(f"https://api.cloudflare.com/client/v4/accounts/{konto}/ai/run/{modell}",
                      headers={"Authorization": f"Bearer {token}"}, timeout=180,
-                     json={"messages": nachrichten, "max_tokens": 6000 if "gpt-oss" in modell else 2500,
+                     json={"messages": nachrichten, "max_tokens": 6000 if _denkt(modell) else 2500,
                            "temperature": 0.6})
     if resp.status_code in (401, 403) and "5035" not in resp.text:  # 5035 = Modell nur im Bezahl-Tarif
         raise KitFehler(t("Cloudflare lehnt den Zugang ab. Prüfe CLOUDFLARE_ACCOUNT_ID und ob der API-Token "
@@ -887,7 +894,7 @@ def _wissensartikel(titel, http=HTTP):
     try:
         a = artikel(titel, http)
         if not a:
-            treffer = [x for x in suchen(titel, WIKI, http, random.Random(0))[:3] if _titel_passt(x, titel)][:1]
+            treffer = [x for x in suchen(titel, WIKI, http, beste=True)[:3] if _titel_passt(x, titel)][:1]
             a = artikel(treffer[0], http) if treffer else None
     except Exception as exc:  # noqa: BLE001 - dann eben ohne Artikel
         print(t(f"  Wikipedia nicht erreichbar ({type(exc).__name__}), schreibe ohne Artikel",
@@ -1123,6 +1130,10 @@ def _eigener_text(g, verlauf, chat=None):
                       "No script could be written from your texts right now. The next run tries again."))
 
 
+def _titel_ohne_sprache(schluessel):
+    return _sprache(schluessel)[1]
+
+
 def _wikipedia(g, verlauf, http=HTTP, chat=None, zufall=random):
     """Sucht einen unbenutzten Artikel und schreibt das Skript. Markiert NICHTS als benutzt
     (das passiert erst nach dem Posten); gibt die zu merkenden Artikel-Schlüssel mit."""
@@ -1141,7 +1152,7 @@ def _wikipedia(g, verlauf, http=HTTP, chat=None, zufall=random):
         versucht.append(schluessel)
         a = artikel(schluessel, http)
         if not a and _sprache(schluessel)[0] == WIKI:  # kein exakter Titel (z.B. KI-Vorschlag): suchen
-            treffer = suchen(schluessel, WIKI, http, random.Random(0))[:1]
+            treffer = suchen(_titel_ohne_sprache(schluessel), WIKI, http, beste=True)[:1]
             a = artikel(treffer[0], http) if treffer and treffer[0] not in benutzt else None
         if not a or len(a[2]) < MIN_ZEICHEN:
             print(t(f"- {schluessel}: übersprungen (zu kurz)", f"- {schluessel}: skipped (too short)"))
