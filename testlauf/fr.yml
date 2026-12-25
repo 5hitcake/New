@@ -97,7 +97,7 @@ zeitplan:
 
   # Reel
   reel:
-    aktiv: true
+    aktiv: false
     tage: [so]
     uhrzeit: "17:00"
 
