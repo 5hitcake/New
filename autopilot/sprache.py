@@ -193,3 +193,24 @@ def falsche_sprache(text, sprache=None):
         return treffer >= 2
     # in anderen Sprachen erst melden, wenn die fremden Wörter überwiegen
     return treffer >= 2 and treffer > sum(w in eigene for w in woerter) / 2
+
+
+# Für Bildbeschreibungen, die immer englisch sein müssen: kurze Wörter zählen hier mit
+ENGLISCH_KURZ = {"a", "an", "the", "of", "with", "in", "on", "at", "and", "under", "from", "by", "near", "over",
+                 "behind", "into", "through", "his", "her", "their", "its", "is", "are", "while", "holding",
+                 "wearing", "standing", "sitting", "walking", "looking"}
+FREMD_KURZ = {"la", "el", "los", "las", "un", "una", "con", "del", "de", "en", "le", "les", "des", "du", "une",
+              "avec", "dans", "sur", "il", "lo", "gli", "nella", "nel", "della", "di", "da", "uma", "um", "com",
+              "no", "na", "het", "een", "met", "op", "w", "z", "na", "ve", "bir", "ile", "der", "die", "das", "ein",
+              "eine", "mit", "im", "am", "auf", "vor", "und", "einem", "einer"}
+
+
+def nicht_englisch(text):
+    """True, wenn ein Text, der englisch sein muss (Bildbeschreibung), in einer anderen Sprache geschrieben ist."""
+    woerter = re.findall(r"[^\W\d_]+", str(text).lower())
+    eng = sum(w in ENGLISCH_KURZ or w in FUNKTIONSWOERTER["en"] for w in woerter)
+    fremd = sum(w in FREMD_KURZ for w in woerter) + sum(
+        any(w in ws for c, ws in FUNKTIONSWOERTER.items() if c != "en") and w not in FUNKTIONSWOERTER["en"]
+        and w not in ENGLISCH_KURZ and w not in FREMD_KURZ for w in woerter)
+    return fremd >= 2 and fremd > eng
+
