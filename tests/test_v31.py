@@ -379,3 +379,16 @@ def test_titelsuche_nimmt_die_besten_treffer(monkeypatch):
 def test_denkende_modelle_bekommen_mehr_platz():
     assert geschichten._denkt("@cf/zai-org/glm-4.7-flash") and geschichten._denkt("@cf/google/gemma-4-26b-a4b-it")
     assert not geschichten._denkt("@cf/meta/llama-3.3-70b-instruct-fp8-fast")
+
+
+def test_testlauf_es_2_korrekturen():
+    from autopilot import geschichten as g
+    from autopilot.bildpruefung import _json_lesen
+    from autopilot.sprache import nicht_englisch
+
+    assert nicht_englisch("Barcos franceses llegando a la costa de Saint-Domingue")
+    assert not nicht_englisch("Día de los Muertos altar with candles and marigolds")
+    assert g._halbe_frage("¿Fracasó por?") and not g._halbe_frage("What would you have done?")
+    assert not g._titel_passt("Expedición francesa de Saint-Domingue", "La expedición de la Joyeuse")
+    assert _json_lesen('{"personen": [{"arme": 2}, {"arme": 2, "bei') == {"personen": [{"arme": 2}]}
+    assert _json_lesen('{"schrift": false, "fehler": [],}') == {"schrift": False, "fehler": []}

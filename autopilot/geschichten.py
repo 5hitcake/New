@@ -20,7 +20,7 @@ import time
 import requests
 
 from .einstellungen import EIGENE_TEXTE, KitFehler
-from .sprache import INHALT, INHALT_DE, WIKI, ausgabesprache_regel, falsche_sprache, p, t
+from .sprache import INHALT, INHALT_DE, WIKI, ausgabesprache_regel, falsche_sprache, nicht_englisch, p, t
 
 WIKI_API = "https://{lang}.wikipedia.org/w/api.php"
 def _cf_oder_pollinations(nachrichten, modell):
@@ -342,6 +342,8 @@ BOGEN_EN = {
 FAKTENCHECK_EN = """You check a Reel script against its source text (hook = 0, scenes from 1).
 Report ONLY real content errors: a number, a name, a place, a time, an event or a cause that is different in the
 source text or completely made up, or a claim that the source text explicitly calls false.
+Check every number and date: does it belong to THIS event in the source (e.g. departure vs. arrival, start vs. end,
+minutes vs. hours)? Also report a scene that contradicts another scene or itself.
 NOT errors: simplifications, casual wording, punchy phrasing for social media, missing qualifiers like
 "according to researchers" or "about", questions, tips and general knowledge.
 When in doubt, do NOT report it.
@@ -468,7 +470,24 @@ def pruefen(skript, soll=6):
     frage = str(skript.get("frage", ""))
     if not frage.endswith("?") or _woerter(frage) > 10:
         probleme.append(p("frage muss kurz sein und mit ? enden", "frage must be short and end with ?"))
+    elif _woerter(frage) < 3 or _halbe_frage(frage):
+        probleme.append(p("frage ist unvollständig: ein ganzer Fragesatz mit 4 bis 10 Wörtern, den man ohne "
+                          "Vorwissen beantworten kann",
+                          "frage is incomplete: a full question with 4 to 10 words that anyone can answer"))
     return probleme
+
+
+# Präpositionen und Bindewörter, mit denen eine Frage nicht enden kann ("¿Fracasó por?")
+HALBE_ENDE = {"por", "para", "de", "del", "con", "sin", "en", "a", "que", "y", "o", "porque", "for", "by", "of", "to",
+              "with", "because", "and", "or", "the", "a", "an", "wegen", "durch", "für", "mit", "von", "weil", "und",
+              "oder", "der", "die", "das", "pour", "par", "avec", "parce", "et", "ou", "le", "la", "les", "per", "di",
+              "da", "con", "perché", "e", "il", "voor", "door", "met", "omdat", "en", "of", "het", "przez", "dla",
+              "bo", "i", "z", "için", "ile", "ve", "veya", "porquê", "com", "pelo", "pela", "um", "uma"}
+
+
+def _halbe_frage(frage):
+    woerter = re.findall(r"[^\W\d_]+", str(frage).lower())
+    return bool(woerter) and woerter[-1] in HALBE_ENDE
 
 
 def _aehnlich(a, b):
@@ -486,7 +505,7 @@ def bild_probleme(skript):
         (f"{p('Szene', 'scene')} {i}", s.get("bild", "")) for i, s in enumerate(skript.get("szenen") or [], 1)
         if isinstance(s, dict)]
     for wo, bild in bilder:
-        if bild and falsche_sprache(bild, "en"):
+        if bild and (falsche_sprache(bild, "en") or nicht_englisch(bild)):
             probleme.append(p(f"\"bild\" von {wo} ist nicht auf Englisch. Bildbeschreibungen IMMER auf Englisch",
                               f"\"bild\" of {wo} is not in English. Image descriptions ALWAYS in English"))
         elif BILD_SCHRIFT.search(str(bild)):
@@ -619,6 +638,8 @@ FAKTENCHECK = """Du prüfst ein Reel-Skript gegen seinen Quelltext (Hook = 0, Sz
 Melde NUR echte inhaltliche Fehler: eine Zahl, ein Name, ein Ort, eine Zeitangabe, ein Ereignis oder eine
 Ursache, die im Quelltext anders steht oder frei erfunden ist, oder eine Behauptung, die der Quelltext
 ausdrücklich als falsch bezeichnet.
+Prüfe jede Zahl und jedes Datum: gehört sie im Quelltext zu GENAU diesem Ereignis (z.B. Abfahrt oder Ankunft,
+Beginn oder Ende, Minuten oder Stunden)? Melde auch eine Szene, die einer anderen Szene oder sich selbst widerspricht.
 KEIN Fehler sind: Vereinfachungen, lockere Formulierungen, Zuspitzungen für Social Media, fehlende
 Einschränkungen wie "nach Ansicht der Forscher" oder "etwa", Fragen, Tipps und allgemeines Weltwissen.
 Im Zweifel NICHT melden.
@@ -649,7 +670,11 @@ Auftrag des Nutzers:
 \"\"\"{auftrag}\"\"\"
 Antworte "passt": false NUR bei deutlichen Verstößen: anderes Thema als verlangt, etwas, das der Nutzer ausschließt,
 ein ganz anderer Ton oder eine ganz andere Zielgruppe als verlangt, eine andere Erzählweise als ausdrücklich verlangt.
-Kleinigkeiten, Stil und Formulierungen sind KEIN Verstoß. Im Zweifel "passt": true.
+Achtung bei eng gefassten Themen: Nennt der Auftrag eine bestimmte Art von Geschichte (z.B. nur ungelöste Rätsel,
+nur Tiere, nur eine Epoche, nur ein Land), muss der KERN dieser Geschichte genau dazu gehören. Ein bloß verwandtes
+Thema reicht nicht (Beispiel: Auftrag "ungelöste Rätsel der Geschichte", Skript erzählt einen bekannten Feldzug
+ohne offenes Rätsel = "passt": false).
+Kleinigkeiten, Stil und Formulierungen sind KEIN Verstoß.
 Antworte NUR mit JSON: {{"passt": true, "grund": "kurz"}}"""
 
 AUFTRAGSCHECK_EN = """You check whether a Reel script fulfils a user's brief.
@@ -657,7 +682,11 @@ The user's brief:
 \"\"\"{auftrag}\"\"\"
 Answer "passt": false ONLY for clear violations: a different topic than requested, something the user excludes,
 a completely different tone or audience than requested, a different storytelling style than explicitly requested.
-Details, style and wording are NOT violations. When in doubt, "passt": true.
+Careful with narrow topics: if the brief names a specific kind of story (e.g. only unsolved mysteries, only
+animals, only one era, only one country), the CORE of this story must belong to exactly that. A merely related
+topic is not enough (example: brief "unsolved mysteries of history", script tells a well-known military campaign
+without any open mystery = "passt": false).
+Details, style and wording are NOT violations.
 Answer ONLY with JSON: {{"passt": true, "grund": "short"}}"""
 
 
@@ -1152,7 +1181,11 @@ def _wikipedia(g, verlauf, http=HTTP, chat=None, zufall=random):
         versucht.append(schluessel)
         a = artikel(schluessel, http)
         if not a and _sprache(schluessel)[0] == WIKI:  # kein exakter Titel (z.B. KI-Vorschlag): suchen
-            treffer = suchen(_titel_ohne_sprache(schluessel), WIKI, http, beste=True)[:1]
+            gesucht = _titel_ohne_sprache(schluessel)
+            # nur einen Treffer nehmen, der wirklich so heißt: der beste Suchtreffer ist oft ein ganz anderes
+            # Thema ("La expedición de la Joyeuse" → "Expedición francesa de Saint-Domingue")
+            treffer = [x for x in suchen(gesucht, WIKI, http, beste=True)[:5]
+                       if _titel_passt(_titel_ohne_sprache(x), gesucht)][:1]
             a = artikel(treffer[0], http) if treffer and treffer[0] not in benutzt else None
         if not a or len(a[2]) < MIN_ZEICHEN:
             print(t(f"- {schluessel}: übersprungen (zu kurz)", f"- {schluessel}: skipped (too short)"))
