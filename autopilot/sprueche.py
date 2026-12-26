@@ -26,6 +26,9 @@ Regeln:
 - Ein eigener, neu formulierter kurzer Text, der genau zum Auftrag passt. 6 bis 22 Wörter, höchstens 150 Zeichen.
 - Kein Zitat einer realen Person, kein Autor, keine Anführungszeichen, keine Emojis, keine Hashtags im Text.
 - Muss als Bild ohne weitere Erklärung verständlich sein.
+- Konkret statt Floskel: keine Allerweltssätze, die auf jeden Account passen würden ("Du schaffst das",
+  "Glaub an dich", "Gib niemals auf"). Nimm eine konkrete Situation, ein Bild oder eine überraschende Wendung
+  aus dem Alltag der Zielgruppe, die man so noch nicht hundertmal gelesen hat.
 - Nichts Beleidigendes, keine Gesundheits- oder Finanzversprechen.
 - Nicht ähnlich zu den bisherigen Sprüchen.
 
@@ -86,6 +89,9 @@ Rules:
 - An original, freshly worded short text that fits the brief exactly. 6 to 22 words, at most 150 characters.
 - No quote of a real person, no author, no quotation marks, no emojis, no hashtags in the text.
 - Must be understandable as an image without any further explanation.
+- Specific, not a cliché: no generic lines that would fit any account ("You can do it", "Believe in yourself",
+  "Never give up"). Use a concrete situation, image or surprising twist from the target audience's everyday life
+  that people have not read a hundred times.
 - Nothing offensive, no health or financial promises.
 - Not similar to the previous texts.
 
