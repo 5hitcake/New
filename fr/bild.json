@@ -1,0 +1,22 @@
+{
+  "typ": "bild",
+  "datei": "ausgabe/bild_20261226_1400_186ad18bc3.jpg",
+  "eintrag_id": "186ad18bc3",
+  "text": "Tu es fort, tu peux le faire",
+  "hintergrund": "datei:ausgabe/hg_20261226_1400.png",
+  "eintrag": {
+    "id": "186ad18bc3",
+    "text": "Tu es fort, tu peux le faire",
+    "autor": "",
+    "kategorie": "motivation",
+    "hashtags": [
+      "#motivation",
+      "#sports",
+      "#fitness",
+      "#santé"
+    ],
+    "ki": true,
+    "bild": "silhouette of a person running at sunset"
+  },
+  "caption": "Tu es fort, tu peux le faire\n\n#motivation #activitéphysique #défi #santé #sports"
+}
