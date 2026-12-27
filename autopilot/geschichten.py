@@ -221,6 +221,10 @@ REGELN = """Regeln:
 - Respektvoll, keine blutigen Details.
 - "bild": Bildbeschreibung AUF ENGLISCH, 10 bis 25 Wörter: Ort, Stimmung, Licht, Gegenstände.
   Keine erkennbaren realen Personen (lieber Silhouetten), kein Text im Bild, kein Blut.
+  Nie den Namen einer realen Person in "bild" schreiben, sondern die Rolle ("a 1940s US Navy pilot").
+  Spielt die Geschichte in der Vergangenheit, nennt jedes "bild" die Zeit und zeitgemäße Dinge (z.B. "1945,
+  WWII-era propeller torpedo bombers", "18th-century sailing ship"), damit keine modernen Fahrzeuge, Gebäude
+  oder Kleider im Bild landen.
 - "hashtags": 2 bis 3 passende deutsche Hashtags."""
 
 
@@ -324,6 +328,10 @@ REGELN_EN = """Rules:
 - Respectful, no gory details.
 - "bild": image description IN ENGLISH, 10 to 25 words: place, mood, light, objects.
   No recognisable real people (prefer silhouettes), no text in the image, no blood.
+  Never write a real person's name in "bild": describe the role instead ("a 1940s US Navy pilot").
+  If the story is set in the past, every "bild" names the period and period-correct things (e.g. "1945,
+  WWII-era propeller torpedo bombers", "18th-century sailing ship"), so that no modern vehicles, buildings or
+  clothes appear.
 - "hashtags": 2 to 3 fitting English hashtags.
 - Keep the JSON keys exactly as shown (they are German), but write all values in English."""
 
@@ -497,6 +505,24 @@ def _aehnlich(a, b):
     return len(wa) >= 3 and len(wa & wb) >= 0.7 * len(wa)
 
 
+PERSON_WORT = re.compile(r"\b(portrait|face|man|woman|men|women|boy|girl|pilot|captain|general|king|queen|"
+                         r"soldier|officer|lieutenant|sailor|he|she|his|her|wearing|uniform|person)\b", re.I)
+
+
+def _personenname(bild, text):
+    """Name einer realen Person aus der Geschichte, der in der Bildbeschreibung steht ("Charles C. Taylor").
+    KI-Bilder machen daraus ein erfundenes Gesicht, das als echtes Porträt durchgeht."""
+    bild = str(bild or "")
+    if not PERSON_WORT.search(bild):
+        return None
+    for m in re.finditer(r"\b[A-ZÀ-Ý][\w'-]+(?:\s+(?:[A-Z]\.|[A-ZÀ-Ý][\w'-]+)){1,3}", bild):
+        name = m.group(0)
+        teile = [w for w in name.split() if len(w) > 2]
+        if len(teile) >= 2 and teile[-1] in text and teile[0] in text:
+            return name
+    return None
+
+
 def bild_probleme(skript):
     """Bildbeschreibungen auf Deutsch oder mit Schrift/Symbolen (KI-Bilder können keine Schrift).
     Nur ein Korrekturwunsch: was danach bleibt, fängt die Bildprüfung ab."""
@@ -504,7 +530,16 @@ def bild_probleme(skript):
     bilder = [("hook", (skript.get("hook") or {}).get("bild", ""))] + [
         (f"{p('Szene', 'scene')} {i}", s.get("bild", "")) for i, s in enumerate(skript.get("szenen") or [], 1)
         if isinstance(s, dict)]
+    gesamt = " ".join([str((skript.get("hook") or {}).get("text", ""))] + [
+        str(x.get("text", "")) for x in skript.get("szenen") or [] if isinstance(x, dict)])
     for wo, bild in bilder:
+        name = _personenname(bild, gesamt)
+        if name:
+            probleme.append(p(f"\"bild\" von {wo} nennt die reale Person \"{name}\". Beschreibe stattdessen ihre "
+                              "Rolle und Zeit (z.B. \"a 1940s US Navy pilot\"), ohne Namen",
+                              f"\"bild\" of {wo} names the real person \"{name}\". Describe their role and period "
+                              "instead (e.g. \"a 1940s US Navy pilot\"), without the name"))
+            continue
         if bild and (falsche_sprache(bild, "en") or nicht_englisch(bild)):
             probleme.append(p(f"\"bild\" von {wo} ist nicht auf Englisch. Bildbeschreibungen IMMER auf Englisch",
                               f"\"bild\" of {wo} is not in English. Image descriptions ALWAYS in English"))

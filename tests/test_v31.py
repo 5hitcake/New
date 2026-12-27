@@ -392,3 +392,11 @@ def test_testlauf_es_2_korrekturen():
     assert not g._titel_passt("Expedición francesa de Saint-Domingue", "La expedición de la Joyeuse")
     assert _json_lesen('{"personen": [{"arme": 2}, {"arme": 2, "bei') == {"personen": [{"arme": 2}]}
     assert _json_lesen('{"schrift": false, "fehler": [],}') == {"schrift": False, "fehler": []}
+
+
+def test_testlauf_es_3_korrekturen():
+    from autopilot import geschichten as g
+
+    assert g._personenname("Portrait of Charles C. Taylor in his uniform", "El teniente Charles C. Taylor") == \
+        "Charles C. Taylor"
+    assert g._personenname("Five planes over the ocean, 1945", "El vuelo 19") is None
