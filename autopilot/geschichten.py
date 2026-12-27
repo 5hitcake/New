@@ -765,8 +765,12 @@ def skript_schreiben(g, titel, text, chat=None, quelle="wikipedia"):
                 falsch = faktencheck(skript, text, chat, modell)
                 nummern = {int(m) for m in re.findall(r"^Szene (\d+):", "\n".join(falsch), re.MULTILINE)}
                 rest = [x for i, x in enumerate(skript["szenen"], 1) if i not in nummern]
-                if falsch and 0 not in nummern and len(rest) >= max(4, g.get("szenen", 6) - 2):
-                    # Beanstandete Szenen einfach weglassen statt neu schreiben: sicher und spart Kontingent
+                letzte = len(skript["szenen"])
+                if falsch and 0 not in nummern and letzte not in nummern \
+                        and len(rest) >= max(4, g.get("szenen", 6) - 1):
+                    # Beanstandete Szenen einfach weglassen statt neu schreiben: sicher und spart Kontingent.
+                    # Nicht bei der letzten Szene (sonst fehlt der Geschichte das Ende) und nicht, wenn sie
+                    # dadurch zu kurz wird: dann lieber einmal neu schreiben lassen
                     print(t(f"  Faktencheck: Szene(n) {sorted(nummern)} weggelassen",
                             f"  Fact check: left out scene(s) {sorted(nummern)}"))
                     skript["szenen"] = rest
