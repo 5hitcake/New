@@ -400,3 +400,10 @@ def test_testlauf_es_3_korrekturen():
     assert g._personenname("Portrait of Charles C. Taylor in his uniform", "El teniente Charles C. Taylor") == \
         "Charles C. Taylor"
     assert g._personenname("Five planes over the ocean, 1945", "El vuelo 19") is None
+
+
+def test_testlauf_de_2_korrekturen():
+    from autopilot import geschichten as g
+
+    assert g.BILD_NAHAUFNAHME.search("Close-up of a dolphin's mouth making a whistle sound")
+    assert not g.BILD_NAHAUFNAHME.search("Two dolphins swimming side by side in clear water")

@@ -75,6 +75,25 @@ def falsche_woerter(texte, namen=(), d=None):
     return list(dict.fromkeys(falsch))
 
 
+def grossgeschrieben(texte, d=None):
+    """Nur Deutsch: groß geschriebenes Adjektiv mitten im Satz vor einem Substantiv ("eine *Soziale Hierarchie*").
+    Ausnahmen wie "Schwarzes Meer" gibt es; deshalb nur ein Hinweis fürs Lektorat, keine Änderung."""
+    if INHALT != "de":
+        return []
+    d = d or woerterbuch()
+    if not d:
+        return []
+    funde = []
+    for text in texte:
+        for satz in re.split(r"(?<=[.!?])\s+", str(text).replace("*", "")):
+            woerter = re.findall(r"[^\W\d_]+", satz)
+            for a, b in zip(woerter[1:], woerter[2:]):
+                if a[0].isupper() and b[0].isupper() and len(a) > 3 and d.lookup(a.lower()) \
+                        and not d.lookup(b.lower()):
+                    funde.append(f"{a} {b}")
+    return list(dict.fromkeys(funde))
+
+
 def _teile(skript):
     return [skript["hook"]["text"]] + [s["text"] for s in skript["szenen"]] + [skript.get("frage", "")]
 
@@ -92,6 +111,10 @@ def hinweise(skript):
                    "These words are probably misspelled, invented or not " + INHALT_NAME + ": ")
                  + ", ".join(falsch[:12]) + p(". Ersetze sie durch richtige, gebräuchliche Wörter.",
                                                ". Replace them with correct, common words."))
+    gross = grossgeschrieben(_teile(skript))
+    if gross:
+        h.append("Großschreibung prüfen: " + ", ".join(gross[:6]) + ". Adjektive vor einem Substantiv schreibt man "
+                 "klein (\"eine soziale Hierarchie\"), außer in festen Namen wie \"Schwarzes Meer\".")
     inhalt = set().union(*(_woerter(s["text"]) for s in skript["szenen"])) | _woerter(skript["hook"]["text"])
     if skript.get("frage") and not _woerter(skript["frage"]) & inhalt:
         h.append(p("Die Schlussfrage bezieht sich auf nichts aus der Geschichte. Stelle eine Frage zu einer Figur, "

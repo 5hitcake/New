@@ -225,6 +225,8 @@ REGELN = """Regeln:
   Spielt die Geschichte in der Vergangenheit, nennt jedes "bild" die Zeit und zeitgemäße Dinge (z.B. "1945,
   WWII-era propeller torpedo bombers", "18th-century sailing ship"), damit keine modernen Fahrzeuge, Gebäude
   oder Kleider im Bild landen.
+  Tiere immer ganz und in natürlicher Haltung zeigen, nie als Nahaufnahme von Maul, Zähnen, Augen oder
+  anderen Körperteilen (daraus macht die Bild-KI Monster).
 - "hashtags": 2 bis 3 passende deutsche Hashtags."""
 
 
@@ -332,6 +334,8 @@ REGELN_EN = """Rules:
   If the story is set in the past, every "bild" names the period and period-correct things (e.g. "1945,
   WWII-era propeller torpedo bombers", "18th-century sailing ship"), so that no modern vehicles, buildings or
   clothes appear.
+  Always show animals whole and in a natural pose, never as a close-up of a mouth, teeth, eyes or other body
+  parts (the image AI turns those into monsters).
 - "hashtags": 2 to 3 fitting English hashtags.
 - Keep the JSON keys exactly as shown (they are German), but write all values in English."""
 
@@ -543,6 +547,13 @@ def bild_probleme(skript):
         if bild and (falsche_sprache(bild, "en") or nicht_englisch(bild)):
             probleme.append(p(f"\"bild\" von {wo} ist nicht auf Englisch. Bildbeschreibungen IMMER auf Englisch",
                               f"\"bild\" of {wo} is not in English. Image descriptions ALWAYS in English"))
+        elif BILD_NAHAUFNAHME.search(str(bild)):
+            probleme.append(p(f"\"bild\" von {wo} ist eine Nahaufnahme eines Körperteils "
+                              f"({BILD_NAHAUFNAHME.search(str(bild)).group(0)}). Zeige das Tier oder die Person ganz, "
+                              "in natürlicher Haltung",
+                              f"\"bild\" of {wo} is a close-up of a body part "
+                              f"({BILD_NAHAUFNAHME.search(str(bild)).group(0)}). Show the whole animal or person "
+                              "in a natural pose"))
         elif BILD_SCHRIFT.search(str(bild)):
             probleme.append(p(f"\"bild\" von {wo} zeigt etwas mit Schrift oder Symbolen "
                               f"({BILD_SCHRIFT.search(str(bild)).group(0)}). Beschreibe stattdessen eine konkrete "
@@ -551,6 +562,12 @@ def bild_probleme(skript):
                               f"({BILD_SCHRIFT.search(str(bild)).group(0)}). Describe a concrete scene instead, without "
                               "signs, posters, books, maps, screens or symbols"))
     return probleme
+
+
+# Nahaufnahmen von Maul, Zähnen, Augen … werden bei KI-Bildern oft zu Monstern ("dolphin's mouth" → Hai-Rachen)
+BILD_NAHAUFNAHME = re.compile(r"\b(close-?ups?|macro|extreme detail)\b[^.,;]{0,40}?\b(mouth|teeth|tooth|jaws?|"
+                              r"eyes?|beak|snout|tongue|claws?|paws?|hands?|fins?|skin|nose)\b|"
+                              r"\b(open mouth|bared teeth|wide jaws)\b", re.I)
 
 
 # KI-Bilder können keine Schrift: Motive mit Schrift oder Symbolen werden zu Kauderwelsch
