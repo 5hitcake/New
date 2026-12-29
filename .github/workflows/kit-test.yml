@@ -31,6 +31,12 @@ jobs:
             if [ "$teil" = "stimmen" ]; then
               python werkzeuge/stimmen_pruefen.py ergebnis/stimmen --piper 2>&1 | tee ergebnis/stimmen.log
               rm -rf ergebnis/stimmen/_piper
+            elif [ "$teil" = "en" ]; then
+              # englischer Kit: frisch gebaut, eigene settings.yml, englische Ordnernamen
+              kit=$(python -c "import sys; sys.path.insert(0,'werkzeuge'); import kit_bauen as k, tempfile; print(k.bauen('en', tempfile.mkdtemp()))")
+              cp testlauf/en.yml "$kit/settings.yml"
+              (cd "$kit" && python -m autopilot lauf --aktion vorschau) 2>&1 | tee ergebnis/en.log
+              mkdir -p ergebnis/en && cp -r "$kit"/output/* "$kit"/ausgabe/* ergebnis/en/ 2>/dev/null
             else
               cp testlauf/$teil.yml einstellungen.yml
               rm -rf ausgabe
