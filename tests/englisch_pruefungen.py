@@ -66,8 +66,9 @@ def _kein_internet(monkeypatch):
 SKRIPT = {
     "geeignet": True, "titel": "The Prodigal Son",
     "hook": {"text": "He wasted everything and still came *home*.", "bild": "lonely road at dawn"},
-    "szenen": [{"text": "A young man asks his father for his inheritance and travels to a distant *country*.",
-                "bild": "young man leaving a farm"} for _ in range(6)],
+    "szenen": [{"text": "A young man asks his father for his inheritance and travels to a distant "
+                        + ("*country*." if i == 0 else "country."),
+                "bild": "young man leaving a farm"} for i in range(6)],
     "frage": "Would you have forgiven him?",
     "hashtags": ["#bible", "#faith"],
 }
