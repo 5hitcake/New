@@ -113,7 +113,8 @@ def test_bildpruefung_ohne_cloudflare_laesst_durch(monkeypatch):
 SKRIPT = {
     "titel": "Mary Celeste",
     "hook": {"text": "Das Schiff war völlig intakt, doch niemand war an Bord.", "bild": "empty ship"},
-    "szenen": [{"text": f"Im Jahr 1872 fand eine Mannschaft die Brigg führerlos auf dem *Atlantik* treibend {i}.",
+    "szenen": [{"text": f"Im Jahr 1872 fand eine Mannschaft die Brigg führerlos auf dem "
+                        f"{'*Atlantik*' if i == 0 else 'Atlantik'} treibend {i}.",
                 "bild": "ship in fog"} for i in range(6)],
     "frage": "Meuterei auf dem Atlantik oder ein Unglück?",
     "hashtags": ["#rätsel"],
@@ -407,3 +408,15 @@ def test_testlauf_de_2_korrekturen():
 
     assert g.BILD_NAHAUFNAHME.search("Close-up of a dolphin's mouth making a whistle sound")
     assert not g.BILD_NAHAUFNAHME.search("Two dolphins swimming side by side in clear water")
+
+
+def test_testlauf_it_korrekturen():
+    from autopilot import geschichten as g
+
+    assert g._titel_passt("Miracolo di san Gennaro", "La leggenda di San Gennaro e il miracolo del sangue")
+    assert not g._titel_passt("Napoli", "La leggenda di San Gennaro")
+    assert not g._titel_passt("Expedición francesa de Saint-Domingue", "La expedición de la Joyeuse")
+    assert not g.reisethema("Misteri e leggende d'Italia: storie vere") and g.reisethema("Reisetipps für Städtetrips")
+    s = {"hook": {"text": "Il sangue si liquefa."},
+         "szenen": [{"text": f"Il *sangue* {i}."} for i in range(4)] + [{"text": "Fine."}]}
+    assert g._wiederholt([s["hook"]["text"]] + [x["text"] for x in s["szenen"]]) == "sangue"

@@ -54,8 +54,9 @@ def _kein_internet(monkeypatch):
 SKRIPT = {
     "geeignet": True, "titel": "Der verlorene Sohn",
     "hook": {"text": "Er verprasste alles und kam trotzdem *nach Hause*.", "bild": "lonely road at dawn"},
-    "szenen": [{"text": "Ein junger Mann verlangt von seinem Vater sein Erbe und zieht in die *Ferne*.",
-                "bild": "young man leaving a farm"} for _ in range(6)],
+    "szenen": [{"text": "Ein junger Mann verlangt von seinem Vater sein Erbe und zieht in die "
+                        + ("*Ferne*." if i == 0 else "Ferne."),
+                "bild": "young man leaving a farm"} for i in range(6)],
     "frage": "Hättest du ihm verziehen?",
     "hashtags": ["#bibel"],
 }

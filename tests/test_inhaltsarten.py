@@ -19,7 +19,7 @@ ffmpeg_fehlt = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg feh
 SKRIPT = {
     "geeignet": True,
     "hook": {"text": "Das Schiff war völlig intakt. Nur die *Menschen* waren weg.", "bild": "empty ship at sea"},
-    "szenen": [{"text": f"Szene {i}: Im Jahr 1872 trieb die Brigg führerlos über den *Atlantik*.",
+    "szenen": [{"text": f"Szene {i}: Im Jahr 1872 trieb die Brigg führerlos über den {"*Atlantik*" if i == 1 else "Atlantik"}.",
                 "bild": "old ship in fog"} for i in range(1, 7)],
     "frage": "Meuterei oder Naturgewalt?",
     "hashtags": ["#Geisterschiff", "mary celeste", "#rätsel"],

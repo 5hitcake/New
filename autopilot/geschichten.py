@@ -440,6 +440,17 @@ def englisch(text):
     return falsche_sprache(text)
 
 
+def _wiederholt(saetze):
+    """Dasselbe hervorgehobene Schlüsselwort (*…*) in der Hälfte der Sätze (mind. 3): Zeichen für ein Skript, das auf der
+    Stelle tritt ("il *sangue* di San Gennaro" in jedem Satz)."""
+    zaehler = {}
+    for satz in saetze:
+        for w in set(m.strip().lower() for m in re.findall(r"\*([^*]+)\*", str(satz or ""))):
+            zaehler[w] = zaehler.get(w, 0) + 1
+    wort, n = max(zaehler.items(), key=lambda x: x[1], default=(None, 0))
+    return wort if n >= max(3, (len([x for x in saetze if x]) + 1) // 2) else None
+
+
 def pruefen(skript, soll=6):
     """Liste von Problemen; leer = in Ordnung. Die Meldungen gehen als Korrekturwunsch an die KI zurück."""
     probleme = []
@@ -450,6 +461,12 @@ def pruefen(skript, soll=6):
                    "englisch ist oder du auf Englisch nachdenkst",
                    "Parts are not in English. Write EVERYTHING in English, every sentence, even if the source "
                    "is in another language"))
+    wdh = _wiederholt(teile[:-1])
+    if wdh:
+        probleme.append(p(f"\"{wdh}\" kommt in fast jedem Satz vor. Sag es einmal und erzähl dann weiter: "
+                          "jede Szene bringt eine neue Information, ein neues Detail oder eine Wendung",
+                          f"\"{wdh}\" appears in almost every sentence. Say it once and move the story on: "
+                          "every scene adds a new fact, detail or twist"))
     hook = skript.get("hook") or {}
     if not hook.get("text") or not hook.get("bild"):
         probleme.append(p("hook braucht text und bild", "hook needs text and bild"))
@@ -1000,7 +1017,7 @@ def _wissen(g, verlauf, http=HTTP, chat=None, zufall=random):
         if titel in bisher:
             continue
         projekt, a = "wikipedia", None
-        reise = str(idee.get("reiseziel") or "").strip()
+        reise = str(idee.get("reiseziel") or "").strip() if reisethema(g.get("beschreibung", "")) else ""
         if reise:
             projekt, a = "wikivoyage", _reiseartikel(reise)
         if not a:
@@ -1027,10 +1044,25 @@ def _wissen(g, verlauf, http=HTTP, chat=None, zufall=random):
 GESCHRIEBEN = t("Skript geschrieben", "script written")
 
 
+ARTIKEL = r"die|der|das|ein|eine|the|a|an|il|lo|la|le|gli|i|l|el|los|las|un|una|uno|les|o|os|as|um|uma|de|het|een"
+KLEINWOERTER = set(ARTIKEL.split("|")) | {"di", "da", "del", "della", "dei", "e", "y", "et", "and", "und", "of", "von",
+                                          "des", "du", "do", "dos", "das", "en", "in", "im", "al", "sul", "nel", "van"}
+
+
+REISEWOERTER = re.compile(r"reise|urlaub|travel|trip|tourism|viagg|turism|vacanz|viaj|turismo|vacaciones|voyage|"
+                          r"tourisme|vacances|viagem|férias|reis|vakantie|podróż|wakacje|seyahat|tatil|städte|"
+                          r"cities|città|ciudades|villes|cidades|ausflug|sehenswürdig|sightseeing", re.I)
+
+
+def reisethema(beschreibung):
+    """Wikivoyage (Reiseführer) nur als Quelle, wenn die Seite wirklich ums Reisen geht."""
+    return bool(REISEWOERTER.search(str(beschreibung or "")))
+
+
 def _titel_kern(t):
-    x = re.sub(r"\(.*?\)", " ", t.lower())
-    x = re.sub(r"^(die|der|das|ein|eine|the|a|an)\s+", "", x.strip())
-    return re.sub(r"[^a-zäöüß0-9 ]", "", x).strip()
+    x = re.sub(r"\(.*?\)", " ", t.lower()).replace("'", " ").replace("’", " ")
+    x = re.sub(rf"^({ARTIKEL})\s+", "", x.strip())
+    return re.sub(r"\s+", " ", re.sub(r"[^\w ]|_", "", x)).strip()
 
 
 def _titel_passt(gefunden, gesucht):
@@ -1043,7 +1075,13 @@ def _titel_passt(gefunden, gesucht):
         return True
     # "Delfine" passt zu "Delfine (Gattung)", aber nicht zu "Wal- und Delfinschutz-Forum"
     kurz, lang = sorted((a, b), key=len)
-    return lang.startswith(kurz) and len(kurz) >= 0.6 * len(lang)
+    if lang.startswith(kurz) and len(kurz) >= 0.6 * len(lang):
+        return True
+    # Vorschlag ist eine Beschreibung, der Artikel heißt kürzer: "Miracolo di san Gennaro" passt zu
+    # "La leggenda di San Gennaro e il miracolo del sangue" (alle Wörter des Titels kommen im Vorschlag vor)
+    wa = {w for w in a.split() if w not in KLEINWOERTER}
+    wb = {w for w in b.split() if w not in KLEINWOERTER}
+    return len(wa) >= 2 and wa <= wb
 
 
 def _originaltext(titel, herkunft):
