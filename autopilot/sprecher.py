@@ -212,16 +212,16 @@ class EdgeSprecher:
 
         roh = ziel + ".mp3"
         sauber = _sprechtext(text)
-        for versuch in range(3):  # der Dienst liefert gelegentlich kurz kein Audio
+        for versuch in range(4):  # der Dienst liefert gelegentlich kurz kein Audio (NoAudioReceived)
             try:
                 com = edge_tts.Communicate(sauber, self.stimme, rate=self.rate, pitch=self.klang["pitch"],
                                            proxy=os.environ.get("HTTPS_PROXY") or None)
                 asyncio.run(com.save(roh))
                 break
             except Exception:
-                if versuch == 2:
+                if versuch == 3:
                     raise
-                time.sleep(3 * (versuch + 1))
+                time.sleep((5, 15, 30)[versuch])  # länger warten, bevor das ganze Reel die Offline-Stimme bekommt
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", roh, "-af", _edge_filter(self.klang),
                         "-ar", "44100", "-ac", "1", ziel], check=True)
         os.remove(roh)
