@@ -420,3 +420,11 @@ def test_testlauf_it_korrekturen():
     s = {"hook": {"text": "Il sangue si liquefa."},
          "szenen": [{"text": f"Il *sangue* {i}."} for i in range(4)] + [{"text": "Fine."}]}
     assert g._wiederholt([s["hook"]["text"]] + [x["text"] for x in s["szenen"]]) == "sangue"
+
+
+def test_zwei_koepfe_werden_erkannt():
+    from autopilot.bildpruefung import auswerten
+
+    assert not auswerten({"personen": [{"koepfe": 2}], "fehler": []})[0]
+    assert not auswerten({"personen": [{}], "koepfe_gesamt": 5, "koerper_gesamt": 4, "fehler": []})[0]
+    assert auswerten({"personen": [{"koepfe": 1}], "koepfe_gesamt": 4, "koerper_gesamt": 4, "fehler": []})[0]

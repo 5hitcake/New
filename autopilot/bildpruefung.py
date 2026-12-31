@@ -26,7 +26,8 @@ Intended scene: {szene}
 Inspect the image slowly, figure by figure. Then answer ONLY with this JSON (compact, no comments; for groups and
 crowds list only the 5 most prominent figures):
 {{"tiere": [{{"art": "dog", "beine": 4}}],
-  "personen": [{{"gesicht_ok": true, "arme": 2, "beine": 2, "haende_ok": true}}],
+  "personen": [{{"koepfe": 1, "gesicht_ok": true, "arme": 2, "beine": 2, "haende_ok": true}}],
+  "koepfe_gesamt": 1, "koerper_gesamt": 1,
   "schrift": false,
   "motiv_da": true,
   "fehler": ["short description per clear defect"]}}
@@ -34,12 +35,16 @@ Rules for the fields:
 - "tiere": every animal you see with the number of legs you can COUNT (count each visible leg and paw; if two
   animals overlap, count carefully which legs belong to which). Birds have 2 legs. Leave out legs that are
   hidden behind something.
-- "personen": every person or creature with a human-like body: is the face well-formed (not missing, blank,
+- "personen": every person or creature with a human-like body: how many heads are attached to THIS body (look
+  closely where two people stand close together: two heads growing out of one coat or one pair of shoulders
+  means "koepfe": 2), is the face well-formed (not missing, blank,
   melted or monstrous unless the scene asks for it), how many arms and legs are attached, and are the visible
   hands normal (false only for clearly too many or fused fingers).
+- "koepfe_gesamt" / "koerper_gesamt": count all human heads and all human bodies (torsos) in the image
+  separately. Heads without their own torso are a defect.
 - "schrift": true if there is ANY text, letters, numbers, writing-like scribbles, signature, logo or watermark.
 - "motiv_da": false only if the main subject of the intended scene is clearly missing.
-- "fehler": list ONLY clear defects: deformed or merged bodies, extra or missing limbs, impossible anatomy,
+- "fehler": list ONLY clear defects: deformed or merged bodies, two heads on one body, extra or missing limbs, impossible anatomy,
   an animal standing or acting like a human when the scene does not ask for it, objects melted into bodies.
 Do NOT complain about setting details, colours, clothing, age, artistic style or missing small details."""
 
@@ -176,6 +181,11 @@ def auswerten(daten):
     for person in daten.get("personen") or []:
         if not isinstance(person, dict):
             continue
+        try:
+            if int(person.get("koepfe", 1)) > 1:
+                fehler.insert(0, "a person with two heads")
+        except (TypeError, ValueError):
+            pass
         if person.get("gesicht_ok") is False:
             fehler.insert(0, "a face is missing or deformed")
         if person.get("haende_ok") is False:
@@ -187,6 +197,11 @@ def auswerten(daten):
                 continue
             if n > soll:
                 fehler.insert(0, f"a person with {n} {'arms' if teil == 'arme' else 'legs'}")
+    try:
+        if int(daten.get("koepfe_gesamt", 0)) > int(daten.get("koerper_gesamt", 99)) >= 1:
+            fehler.insert(0, "more heads than bodies (a body with two heads)")
+    except (TypeError, ValueError):
+        pass
     if daten.get("schrift"):
         fehler.insert(0, "text or writing in the image")
     if daten.get("motiv_da") is False:
