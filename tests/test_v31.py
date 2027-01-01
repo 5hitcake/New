@@ -428,3 +428,17 @@ def test_zwei_koepfe_werden_erkannt():
     assert not auswerten({"personen": [{"koepfe": 2}], "fehler": []})[0]
     assert not auswerten({"personen": [{}], "koepfe_gesamt": 5, "koerper_gesamt": 4, "fehler": []})[0]
     assert auswerten({"personen": [{"koepfe": 1}], "koepfe_gesamt": 4, "koerper_gesamt": 4, "fehler": []})[0]
+
+
+def test_lektorat_wiederholt_bei_kaputtem_json():
+    from autopilot import lektorat
+
+    aufrufe = []
+
+    def chat(nachrichten, modell):
+        aufrufe.append(nachrichten)
+        return "Hier ist das Skript: {kaputt" if len(aufrufe) == 1 else "{}"
+
+    lektorat.lektorieren({"hook": {"text": "Ein Hook."}, "szenen": [{"text": "Satz eins.", "bild": "x"}],
+                          "frage": "Was denkst du?"}, chat, "m", ausgabe=lambda *_: None)
+    assert len(aufrufe) == 2 and "JSON" in aufrufe[1][-1]["content"]
