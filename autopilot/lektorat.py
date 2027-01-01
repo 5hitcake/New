@@ -191,6 +191,12 @@ def lektorieren(skript, chat, modell, quelltext=None, soll=None, ausgabe=print, 
         except Exception as exc:  # noqa: BLE001 - dann bleibt das alte Skript
             if type(exc).__name__ == "KitFehler":
                 raise
+            if versuch == 0:  # meist nur kaputtes JSON: einmal mit klarer Ansage wiederholen
+                nachrichten = nachrichten[:2] + [{"role": "user", "content": p(
+                    "Deine Antwort war kein gültiges JSON. Antworte NUR mit dem vollständigen JSON-Objekt, ohne Text "
+                    "davor oder danach.", "Your answer was not valid JSON. Answer ONLY with the complete JSON object, "
+                    "no text before or after.")}]
+                continue
             ausgabe(t(f"  Lektorat übersprungen ({type(exc).__name__})",
                       f"  Proofreading skipped ({type(exc).__name__})"))
             return alt
