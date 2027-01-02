@@ -29,6 +29,8 @@ Regeln:
 - Konkret statt Floskel: keine Allerweltssätze, die auf jeden Account passen würden ("Du schaffst das",
   "Glaub an dich", "Gib niemals auf"). Nimm eine konkrete Situation, ein Bild oder eine überraschende Wendung
   aus dem Alltag der Zielgruppe, die man so noch nicht hundertmal gelesen hat.
+  Jeder Text nennt mindestens ein greifbares Detail: einen Moment, einen Ort oder einen Gegenstand (z.B. "der
+  Wecker um 6", "die letzte Treppenstufe", "der Muskelkater am Dienstag").
 - Nichts Beleidigendes, keine Gesundheits- oder Finanzversprechen.
 - Nicht ähnlich zu den bisherigen Sprüchen.
 
@@ -92,6 +94,8 @@ Rules:
 - Specific, not a cliché: no generic lines that would fit any account ("You can do it", "Believe in yourself",
   "Never give up"). Use a concrete situation, image or surprising twist from the target audience's everyday life
   that people have not read a hundred times.
+  Every text names at least one tangible detail: a moment, a place or an object (e.g. "the 6 a.m. alarm",
+  "the last step of the stairs", "Tuesday's sore legs").
 - Nothing offensive, no health or financial promises.
 - Not similar to the previous texts.
 
