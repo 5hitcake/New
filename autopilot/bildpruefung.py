@@ -28,6 +28,7 @@ crowds list only the 5 most prominent figures):
 {{"tiere": [{{"art": "dog", "beine": 4}}],
   "personen": [{{"koepfe": 1, "gesicht_ok": true, "arme": 2, "beine": 2, "haende_ok": true}}],
   "koepfe_gesamt": 1, "koerper_gesamt": 1,
+  "schwebt": false,
   "schrift": false,
   "motiv_da": true,
   "fehler": ["short description per clear defect"]}}
@@ -42,6 +43,9 @@ Rules for the fields:
   hands normal (false only for clearly too many or fused fingers).
 - "koepfe_gesamt" / "koerper_gesamt": count all human heads and all human bodies (torsos) in the image
   separately. Heads without their own torso are a defect.
+- "schwebt": true only if a person or animal that should stand, walk or run clearly floats: its shadow is far
+  away from its feet, or it hangs in the air with no contact to the ground, and the scene does not ask for
+  jumping or flying. A runner with one foot just lifted is normal.
 - "schrift": true if there is ANY text, letters, numbers, writing-like scribbles, signature, logo or watermark.
 - "motiv_da": false only if the main subject of the intended scene is clearly missing.
 - "fehler": list ONLY clear defects: deformed or merged bodies, two heads on one body, extra or missing limbs, impossible anatomy,
@@ -202,6 +206,8 @@ def auswerten(daten):
             fehler.insert(0, "more heads than bodies (a body with two heads)")
     except (TypeError, ValueError):
         pass
+    if daten.get("schwebt"):
+        fehler.insert(0, "a figure floats above the ground (shadow detached)")
     if daten.get("schrift"):
         fehler.insert(0, "text or writing in the image")
     if daten.get("motiv_da") is False:
