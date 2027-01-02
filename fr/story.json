@@ -1,0 +1,22 @@
+{
+  "typ": "story",
+  "datei": "ausgabe/story_20270102_1401_5972a469cb.jpg",
+  "eintrag_id": "5972a469cb",
+  "text": "Tu te sens vivant quand tu bouges",
+  "hintergrund": "datei:ausgabe/hg_20270102_1401.png",
+  "eintrag": {
+    "id": "5972a469cb",
+    "text": "Tu te sens vivant quand tu bouges",
+    "autor": "",
+    "kategorie": "motivation",
+    "hashtags": [
+      "#mouvement",
+      "#sportquotidien",
+      "#viedesportif",
+      "#motivation"
+    ],
+    "ki": true,
+    "bild": "person running in a park at sunrise"
+  },
+  "caption": ""
+}
